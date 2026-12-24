@@ -8,7 +8,7 @@ Platform      : Android Natif (Kotlin + Jetpack Compose + Material 3)
 JDK / Gradle  : Java 21 / Gradle 8.9 / AGP 8.7.2 / Kotlin 2.0.21
 SDK           : compileSdk 35 | targetSdk 35 | minSdk 26
 Bahasa UI     : Dwi-Bahasa (Bahasa Melayu Lalai & English)
-Dikemas kini  : 2026-12-24 (Pembaikan Sintaks YAML Workflow CI)
+Dikemas kini  : 2026-12-24 (Pembaikan Escape settings.gradle.kts)
 
 ------------------------------------------------------------
 0. PERATURAN TERAS SESI (DILARANG DIPADAM)
@@ -31,6 +31,7 @@ Dikemas kini  : 2026-12-24 (Pembaikan Sintaks YAML Workflow CI)
   * Berjalan automatik setiap kali push ke branch main (serta masih menyokong pencetus manual workflow_dispatch).
   * Konfigurasi concurrency (cancel-in-progress: true) membatalkan binaan lama yang belum tamat sekiranya terdapat push berturut-turut.
   * Sintaks YAML & skrip shell (bash -n) disahkan sah tanpa baris lekukan terkeluar blok run: |.
+  * Konfigurasi Kotlin DSL settings.gradle.kts menggunakan escape garis condong berganda pada regex kumpulan repositori Google (baris 5 & 6).
   * Tandatangan keystore selamat melalui env: (--ks-pass env: / --key-pass env:) dengan pembersihan trap EXIT dan janaan release notes Gemini API melalui header x-goog-api-key.
 - Perlindungan Data Sulit & Sensitif (Disahkan Fasa 1-4):
   * android:allowBackup="false", backup_rules.xml & data_extraction_rules.xml menyekat sandaran awan & pemindahan peranti bagi storan dalaman/pangkalan data/SharedPrefs.
@@ -50,7 +51,7 @@ Dikemas kini  : 2026-12-24 (Pembaikan Sintaks YAML Workflow CI)
 - Perlindungan Prestasi Fail Besar: Had automatik 100 KB mematikan pewarnaan sintaks sementara apabila membuka fail besar.
 
 ------------------------------------------------------------
-2. STRUKTUR DIREKTORI SEMASA (FASA 4 + PEMBAIKAN WORKFLOW CI)
+2. STRUKTUR DIREKTORI SEMASA (FASA 4 + PEMBAIKAN WORKFLOW & GRADLE)
 ------------------------------------------------------------
 NoteMy/
 ├── .github/
@@ -130,21 +131,23 @@ NoteMy/
 - FASA 4: Skrin Tetapan penuh (SettingsModal, AppPreferences) dan sistem Kemas Kini Manual Dalam Aplikasi (UpdateManager, ApkDownloadService ForegroundService + WakeLock skrin padam, ApkInstaller auto-pasang bebas install freeze).
 - AUTO-WORKFLOW CI: Mengemas kini .github/workflows/build-apk.yml supaya binaan Release APK berjalan secara automatik pada setiap push ke branch main (disertakan concurrency cancel-in-progress & make_latest: true).
 - FIX WORKFLOW YAML: Membaiki ralat sintaks YAML baris 59-68 dengan menukar penghurai JSON Gemini API kepada arahan Python satu baris berlekuk penuh di dalam blok run: |, menambah pengelompokan tanda kurung find APK, serta mengesahkan semua blok skrip menggunakan bash -n.
+- PEMULIHAN FAIL ASAS FASA 1: Melengkapkan fail asas Gradle, sumber XML, dan pek ikon mipmap-* ke dalam repositori menggunakan unzip -n supaya projek dikesan oleh Gradle 8.9.
+- FIX SETTINGS.GRADLE.KTS: Membaiki 2 ralat illegal escape pada baris 5 dan 6 dalam settings.gradle.kts dengan menggunakan escape garis condong berganda bagi regex kumpulan repositori Google.
 
 [SEDANG DILAKSANAKAN]
-- Ekstrak ZIP pembaikan workflow YAML ke ~/NoteMy dan push ke GitHub melalui Termux untuk memulakan binaan Release APK automatik.
+- Ekstrak ZIP pembaikan settings.gradle.kts ke ~/NoteMy dan push ke GitHub melalui Termux untuk menyambung binaan Release APK automatik.
 
 [DALAM PERANCANGAN]
-- Ujian lapangan APK Release pada telefon Android 13 (editor, Open With fail .ts/.txt/.json, Live Preview + REPL, eksport ZIP ke Download/NoteMy, penukaran tema & bahasa, serta ujian kemas kini manual dalam aplikasi semasa skrin padam).
+- Semakan hasil binaan penuh compileReleaseKotlin / assembleRelease serta ujian lapangan APK Release pada telefon Android 13 (editor, Open With fail .ts/.txt/.json, Live Preview + REPL, eksport ZIP ke Download/NoteMy, penukaran tema & bahasa, serta ujian kemas kini manual dalam aplikasi semasa skrin padam).
 
 ------------------------------------------------------------
-4. REKOD PERUBAHAN STRUKTUR FAIL (FIX WORKFLOW YAML)
+4. REKOD PERUBAHAN STRUKTUR FAIL (FIX SETTINGS.GRADLE.KTS)
 ------------------------------------------------------------
 [DITAMBAH]
 - Tiada
 
 [DIUBAH]
-- .github/workflows/build-apk.yml
+- settings.gradle.kts
 - handoff.txt
 
 [DIPADAM]
