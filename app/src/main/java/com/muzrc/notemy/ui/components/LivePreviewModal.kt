@@ -849,10 +849,10 @@ private fun serveVirtualWorkspaceFile(
 
     val normalized = segments.joinToString("/")
     val normalizedLower = normalized.lowercase(Locale.US)
-    val file = index.byRelativePath[normalized]
+    val matchedFile = index.byRelativePath[normalized]
         ?: index.byLowerRelativePath[normalizedLower]
         ?: if (segments.size == 1) index.uniqueByLowerName[normalizedLower] else null
-        ?: return createNotFoundResponse()
+    val file = matchedFile ?: return createNotFoundResponse()
 
     val mimeType = guessPreviewMimeType(file)
     val bytes = file.content.toByteArray(Charsets.UTF_8)

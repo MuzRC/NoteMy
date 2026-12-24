@@ -17,7 +17,7 @@ object StarterTemplates {
             "html", "htm", "svg" -> "html"
             "xml" -> "xml"
             "css", "scss", "sass", "less" -> "css"
-            "json" -> "json"
+            "json", "gltf" -> "json"
             "md", "markdown" -> "markdown"
             "py" -> "python"
             "kt", "kts" -> "kotlin"
@@ -365,6 +365,282 @@ function animate() {
   requestAnimationFrame(animate);
 }
 
+animate();"""
+                )
+            )
+        ),
+        ProjectTemplate(
+            id = "threejs-3d-scene",
+            nameMs = "Demo 3D Three.js",
+            nameEn = "Three.js 3D Scene",
+            descriptionMs = "Paparan 3D WebGL interaktif menggunakan Three.js (ES Module) dengan kawalan sentuh OrbitControls.",
+            descriptionEn = "Interactive WebGL 3D scene using Three.js (ES Module) with touch OrbitControls.",
+            categoryMs = "3D / WebGL",
+            categoryEn = "3D / WebGL",
+            files = listOf(
+                FileItem(
+                    id = "t1",
+                    name = "index.html",
+                    path = "/index.html",
+                    language = "html",
+                    isOpen = true,
+                    content = """<!DOCTYPE html>
+<html lang="ms">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Demo 3D Three.js - NoteMy</title>
+  <link rel="stylesheet" href="styles.css">
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+    }
+  }
+  </script>
+</head>
+<body>
+  <div id="scene-container"></div>
+
+  <div class="hud-top">
+    <span class="pill">Three.js WebGL</span>
+    <span class="hint">Seret untuk pusing • Cubit untuk zum</span>
+  </div>
+
+  <div class="hud-controls">
+    <button id="btn-spin" class="ctrl-btn active">Putar</button>
+    <button id="btn-wire" class="ctrl-btn">Wireframe</button>
+    <button id="btn-reset" class="ctrl-btn">Reset</button>
+  </div>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>"""
+                ),
+                FileItem(
+                    id = "t2",
+                    name = "styles.css",
+                    path = "/styles.css",
+                    language = "css",
+                    content = """* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html, body {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #020617;
+  color: #f8fafc;
+  font-family: system-ui, -apple-system, sans-serif;
+  touch-action: none;
+}
+
+#scene-container {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.hud-top {
+  position: fixed;
+  top: 12px;
+  left: 12px;
+  right: 12px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.pill {
+  background: rgba(15, 23, 42, 0.8);
+  border: 1px solid rgba(56, 189, 248, 0.4);
+  color: #38bdf8;
+  padding: 5px 10px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.hint {
+  background: rgba(15, 23, 42, 0.72);
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  color: #cbd5e1;
+  padding: 5px 10px;
+  border-radius: 999px;
+  font-size: 11px;
+}
+
+.hud-controls {
+  position: fixed;
+  bottom: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 8px;
+  background: rgba(15, 23, 42, 0.82);
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  padding: 6px;
+  border-radius: 12px;
+}
+
+.ctrl-btn {
+  background: #1e293b;
+  color: #e2e8f0;
+  border: 1px solid #334155;
+  border-radius: 8px;
+  padding: 7px 12px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.ctrl-btn.active {
+  background: #10b981;
+  border-color: #10b981;
+  color: #020617;
+}"""
+                ),
+                FileItem(
+                    id = "t3",
+                    name = "app.js",
+                    path = "/app.js",
+                    language = "javascript",
+                    content = """import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+const container = document.getElementById('scene-container');
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x020617);
+scene.fog = new THREE.FogExp2(0x020617, 0.06);
+
+const camera = new THREE.PerspectiveCamera(
+  60,
+  window.innerWidth / window.innerHeight,
+  0.1,
+  100
+);
+camera.position.set(0, 1.8, 5.2);
+
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.setSize(window.innerWidth, window.innerHeight);
+container.appendChild(renderer.domElement);
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.dampingFactor = 0.06;
+controls.minDistance = 2.2;
+controls.maxDistance = 12;
+
+// Pencahayaan 3D
+const ambientLight = new THREE.AmbientLight(0xffffff, 0.65);
+scene.add(ambientLight);
+
+const keyLight = new THREE.DirectionalLight(0x38bdf8, 2.2);
+keyLight.position.set(4, 6, 5);
+scene.add(keyLight);
+
+const rimLight = new THREE.PointLight(0x10b981, 3.0, 20);
+rimLight.position.set(-4, -2, -3);
+scene.add(rimLight);
+
+// Objek Utama: Torus Knot + Sangkar Icosahedron
+const knotGeo = new THREE.TorusKnotGeometry(1.0, 0.32, 128, 24);
+const knotMat = new THREE.MeshStandardMaterial({
+  color: 0x38bdf8,
+  metalness: 0.45,
+  roughness: 0.22,
+  wireframe: false
+});
+const knotMesh = new THREE.Mesh(knotGeo, knotMat);
+knotMesh.position.y = 0.6;
+scene.add(knotMesh);
+
+const cageGeo = new THREE.IcosahedronGeometry(2.1, 1);
+const cageMat = new THREE.MeshBasicMaterial({
+  color: 0x10b981,
+  wireframe: true,
+  transparent: true,
+  opacity: 0.25
+});
+const cageMesh = new THREE.Mesh(cageGeo, cageMat);
+cageMesh.position.y = 0.6;
+scene.add(cageMesh);
+
+// Lantai Grid & Zarah Bintang
+const grid = new THREE.GridHelper(16, 20, 0x38bdf8, 0x1e293b);
+grid.position.y = -1.3;
+scene.add(grid);
+
+const starCount = 180;
+const starPositions = new Float32Array(starCount * 3);
+for (let i = 0; i < starCount; i++) {
+  starPositions[i * 3] = (Math.random() - 0.5) * 18;
+  starPositions[i * 3 + 1] = (Math.random() - 0.5) * 12 + 1;
+  starPositions[i * 3 + 2] = (Math.random() - 0.5) * 18;
+}
+const starGeo = new THREE.BufferGeometry();
+starGeo.setAttribute('position', new THREE.BufferAttribute(starPositions, 3));
+const starMat = new THREE.PointsMaterial({ color: 0xe2e8f0, size: 0.06 });
+const stars = new THREE.Points(starGeo, starMat);
+scene.add(stars);
+
+// Kawalan Butang HUD
+let autoSpin = true;
+const btnSpin = document.getElementById('btn-spin');
+const btnWire = document.getElementById('btn-wire');
+const btnReset = document.getElementById('btn-reset');
+
+btnSpin.addEventListener('click', () => {
+  autoSpin = !autoSpin;
+  btnSpin.classList.toggle('active', autoSpin);
+  console.log('Auto putar:', autoSpin ? 'AKTIF' : 'HENTI');
+});
+
+btnWire.addEventListener('click', () => {
+  knotMat.wireframe = !knotMat.wireframe;
+  btnWire.classList.toggle('active', knotMat.wireframe);
+  console.log('Mod wireframe:', knotMat.wireframe);
+});
+
+btnReset.addEventListener('click', () => {
+  camera.position.set(0, 1.8, 5.2);
+  controls.target.set(0, 0.4, 0);
+  controls.update();
+});
+
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+
+const clock = new THREE.Clock();
+function animate() {
+  requestAnimationFrame(animate);
+  const dt = clock.getDelta();
+
+  if (autoSpin) {
+    knotMesh.rotation.x += dt * 0.45;
+    knotMesh.rotation.y += dt * 0.7;
+    cageMesh.rotation.y -= dt * 0.25;
+  }
+  stars.rotation.y += dt * 0.04;
+
+  controls.update();
+  renderer.render(scene, camera);
+}
+
+console.log('Three.js WebGL 3D berjaya dimulakan! Versi:', THREE.REVISION);
 animate();"""
                 )
             )

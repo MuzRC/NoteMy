@@ -8,7 +8,7 @@ Platform      : Android Natif (Kotlin + Jetpack Compose + Material 3)
 JDK / Gradle  : Java 21 / Gradle 8.9 / AGP 8.7.2 / Kotlin 2.0.21
 SDK           : compileSdk 35 | targetSdk 35 | minSdk 26
 Bahasa UI     : Dwi-Bahasa (Bahasa Melayu Malaysia Moden & English)
-Dikemas kini  : 2026-12-24 (Naik Taraf Sokongan Penuh HTML5 & Three.js ES Modules)
+Dikemas kini  : 2026-12-24 (Fix Compile LivePreviewModal + Sync Fasa 2 Templat Three.js)
 
 ------------------------------------------------------------
 0. PERATURAN TERAS SESI (DILARANG DIPADAM)
@@ -39,6 +39,7 @@ Dikemas kini  : 2026-12-24 (Naik Taraf Sokongan Penuh HTML5 & Three.js ES Module
   * Pelayan maya dalam-memori melalui WebViewClient.shouldInterceptRequest pada https://notemy.local/ melayani fail projek (JS/MJS, CSS, JSON, SVG, GLSL/VERT/FRAG, OBJ/MTL, GLTF) secara terus tanpa menyentuh storan sistem fail peranti.
   * Menyokong penuh <script type="module" src="app.js">, import relatif antara fail ruang kerja, <script type="importmap"> dari CDN HTTPS (unpkg, jsdelivr, esm.sh), serta fetch() aset teks ruang kerja dengan header Access-Control-Allow-Origin: * dan Cache-Control: no-store.
   * Menangkap ralat modul ES & amaran WebGL natif melalui WebChromeClient.onConsoleMessage dengan penapisan duplikasi 250ms.
+  * 4 Templat Projek sedia guna dalam StarterTemplates.kt: Aplikasi Kaunter Interaktif, Projek Web Kosong, Animasi Kanvas Zarah (HTML5 Canvas), dan Demo 3D Three.js (WebGL ES Module + OrbitControls).
 - Perlindungan Data Sulit & Sensitif (Disahkan Fasa 1-4):
   * android:allowBackup="false", backup_rules.xml & data_extraction_rules.xml menyekat sandaran awan & pemindahan peranti.
   * android:usesCleartextTraffic="false" & network_security_config.xml mewajibkan HTTPS sahaja.
@@ -140,25 +141,27 @@ NoteMy/
   * Tambah ikon Save di bar atas (kuning belum simpan, hijau sudah simpan) serta fungsi saveActiveFile().
 - KEMASKINI SUSUNAN HEADERBAR (OPSYEN 1 - MENU 3 TITIK):
   * HeaderBar.kt & AppStrings.kt: Buang sub-tajuk nama fail di bar atas supaya tajuk NoteMy keluar penuh; pindahkan Templat, Eksport ZIP, dan Tetapan ke dalam menu 3 titik (MoreVert).
-- NAIK TARAF SOKONGAN HTML5 & THREE.JS (FASA 1 - ENJIN PREVIEW):
-  * LivePreviewModal.kt: Tambah pelayan maya dalam-memori via WebViewClient.shouldInterceptRequest untuk https://notemy.local/ supaya <script type="module" src="app.js">, import relatif antara fail ruang kerja, <script type="importmap"> Three.js dari CDN HTTPS, serta fetch() fail JSON/SVG/GLSL/OBJ/GLTF dalam projek berjalan tanpa ralat MIME/CORS dan tanpa memecahkan kod module dengan balutan try/catch.
-  * LivePreviewModal.kt: Aktifkan useWideViewPort, loadWithOverviewMode, dan mediaPlaybackRequiresUserGesture=false untuk keserasian HTML5; tambah tangkapan ralat modul ES & WebGL melalui WebChromeClient.onConsoleMessage (aliaskan WebConsoleMessage bagi elak konflik nama) dengan penapisan duplikasi 250ms; kemaskan regex <head\b[^>]*> agar menyokong atribut pada tag head.
+- NAIK TARAF SOKONGAN HTML5 & THREE.JS (FASA 1 + FIX COMPILE + SYNC FASA 2):
+  * LivePreviewModal.kt: Tambah pelayan maya dalam-memori via WebViewClient.shouldInterceptRequest untuk https://notemy.local/ bagi menyokong <script type="module">, import relatif, importmap Three.js HTTPS, fetch() fail ruang kerja, dan tangkapan ralat modul ES/WebGL ke tab Konsol.
+  * FIX COMPILE RELEASE KOTLIN (v1.0.64): Baiki ralat keutamaan operator if-else + Elvis (?:) dalam serveVirtualWorkspaceFile() di LivePreviewModal.kt (baris 854-858) dengan mengasingkan matchedFile sebelum semakan ?: return createNotFoundResponse() supaya pemboleh ubah file dijamin non-null FileItem.
+  * StarterTemplates.kt (Fasa 2): Disegerakkan sekali dalam satu pakej ZIP — tambah templat ke-4 "Demo 3D Three.js" / "Three.js 3D Scene" (kategori "3D / WebGL") serta pengesanan sambungan .gltf sebagai json dalam detectLanguage().
 
 [SEDANG DILAKSANAKAN]
-- Unzip & push NoteMy_HTML5_ThreeJS_Support.zip ke GitHub melalui Termux.
+- Unzip & push NoteMy_ThreeJS_FixCompile_SyncAll.zip ke GitHub melalui Termux.
 
 [DALAM PERANCANGAN]
-- (Fasa 2 - Pilihan) Tambah templat permulaan Three.js 3D dalam StarterTemplates.kt (memerlukan salinan fail StarterTemplates.kt daripada pengguna terlebih dahulu).
-- Semakan hasil build penuh compileReleaseKotlin, R8, zipalign, signing APK, dan GitHub Release; diikuti ujian lapangan APK Release pada telefon Android 13 (HeaderBar menu 3 titik, projek HTML5 & Three.js ES Module, Open With, eksport ZIP, dan kemas kini manual dalam aplikasi semasa skrin padam).
+- Semakan hasil build penuh compileReleaseKotlin, R8, zipalign, signing APK, dan GitHub Release.
+- Ujian lapangan APK Release pada telefon Android 13: semak HeaderBar menu 3 titik, jalankan templat "Demo 3D Three.js" (pastikan WebGL 3D & sentuhan OrbitControls berjalan lancar), uji Open With, eksport ZIP, dan kemas kini manual dalam aplikasi semasa skrin padam.
 
 ------------------------------------------------------------
-4. REKOD PERUBAHAN STRUKTUR FAIL (HTML5 & THREE.JS PREVIEW)
+4. REKOD PERUBAHAN STRUKTUR FAIL (FIX COMPILE + SYNC FASA 2)
 ------------------------------------------------------------
 [DITAMBAH]
 - Tiada
 
 [DIUBAH]
 - app/src/main/java/com/muzrc/notemy/ui/components/LivePreviewModal.kt
+- app/src/main/java/com/muzrc/notemy/data/StarterTemplates.kt
 - handoff.txt
 
 [DIPADAM]
