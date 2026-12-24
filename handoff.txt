@@ -8,7 +8,7 @@ Platform      : Android Natif (Kotlin + Jetpack Compose + Material 3)
 JDK / Gradle  : Java 21 / Gradle 8.9 / AGP 8.7.2 / Kotlin 2.0.21
 SDK           : compileSdk 35 | targetSdk 35 | minSdk 26
 Bahasa UI     : Dwi-Bahasa (Bahasa Melayu Lalai & English)
-Dikemas kini  : 2026-12-24 (Kemas Kini Auto-Workflow CI)
+Dikemas kini  : 2026-12-24 (Pembaikan Sintaks YAML Workflow CI)
 
 ------------------------------------------------------------
 0. PERATURAN TERAS SESI (DILARANG DIPADAM)
@@ -30,6 +30,7 @@ Dikemas kini  : 2026-12-24 (Kemas Kini Auto-Workflow CI)
 - Aliran Kerja CI (GitHub Actions):
   * Berjalan automatik setiap kali push ke branch main (serta masih menyokong pencetus manual workflow_dispatch).
   * Konfigurasi concurrency (cancel-in-progress: true) membatalkan binaan lama yang belum tamat sekiranya terdapat push berturut-turut.
+  * Sintaks YAML & skrip shell (bash -n) disahkan sah tanpa baris lekukan terkeluar blok run: |.
   * Tandatangan keystore selamat melalui env: (--ks-pass env: / --key-pass env:) dengan pembersihan trap EXIT dan janaan release notes Gemini API melalui header x-goog-api-key.
 - Perlindungan Data Sulit & Sensitif (Disahkan Fasa 1-4):
   * android:allowBackup="false", backup_rules.xml & data_extraction_rules.xml menyekat sandaran awan & pemindahan peranti bagi storan dalaman/pangkalan data/SharedPrefs.
@@ -49,7 +50,7 @@ Dikemas kini  : 2026-12-24 (Kemas Kini Auto-Workflow CI)
 - Perlindungan Prestasi Fail Besar: Had automatik 100 KB mematikan pewarnaan sintaks sementara apabila membuka fail besar.
 
 ------------------------------------------------------------
-2. STRUKTUR DIREKTORI SEMASA (FASA 4 + AUTO-WORKFLOW CI)
+2. STRUKTUR DIREKTORI SEMASA (FASA 4 + PEMBAIKAN WORKFLOW CI)
 ------------------------------------------------------------
 NoteMy/
 ├── .github/
@@ -127,16 +128,17 @@ NoteMy/
 - FASA 2: Enjin Editor Kod Natif (SyntaxHighlighter + mod fail besar 100 KB, EditorController + UndoStack 30 langkah, HeaderBar, TabBar, EditorSearchBar, QuickKeysBar 26 simbol + Format, CodeEditorView + EditorGutter selaras Word Wrap + EditorStatusBar).
 - FASA 3: Storan ruang kerja atomik (WorkspaceRepository), FileExplorerDrawer penuh, pengendali Open With (simpan balik ke fail asal / eksport Download), eksport ZIP & fail tunggal (ProjectExportManager), TemplatesModal, dan LivePreviewModal WebView natif + konsol log bertapis + REPL JS.
 - FASA 4: Skrin Tetapan penuh (SettingsModal, AppPreferences) dan sistem Kemas Kini Manual Dalam Aplikasi (UpdateManager, ApkDownloadService ForegroundService + WakeLock skrin padam, ApkInstaller auto-pasang bebas install freeze).
-- AUTO-WORKFLOW CI: Mengemas kini .github/workflows/build-apk.yml supaya binaan Release APK berjalan secara automatik pada setiap push ke branch main (disertakan concurrency cancel-in-progress & make_latest: true sambil mengekalkan workflow_dispatch).
+- AUTO-WORKFLOW CI: Mengemas kini .github/workflows/build-apk.yml supaya binaan Release APK berjalan secara automatik pada setiap push ke branch main (disertakan concurrency cancel-in-progress & make_latest: true).
+- FIX WORKFLOW YAML: Membaiki ralat sintaks YAML baris 59-68 dengan menukar penghurai JSON Gemini API kepada arahan Python satu baris berlekuk penuh di dalam blok run: |, menambah pengelompokan tanda kurung find APK, serta mengesahkan semua blok skrip menggunakan bash -n.
 
 [SEDANG DILAKSANAKAN]
-- Ekstrak ZIP kemas kini auto-workflow ke ~/NoteMy dan push ke GitHub melalui Termux (binaan Release APK akan tercetus secara automatik sebaik push selesai).
+- Ekstrak ZIP pembaikan workflow YAML ke ~/NoteMy dan push ke GitHub melalui Termux untuk memulakan binaan Release APK automatik.
 
 [DALAM PERANCANGAN]
 - Ujian lapangan APK Release pada telefon Android 13 (editor, Open With fail .ts/.txt/.json, Live Preview + REPL, eksport ZIP ke Download/NoteMy, penukaran tema & bahasa, serta ujian kemas kini manual dalam aplikasi semasa skrin padam).
 
 ------------------------------------------------------------
-4. REKOD PERUBAHAN STRUKTUR FAIL (AUTO-WORKFLOW CI)
+4. REKOD PERUBAHAN STRUKTUR FAIL (FIX WORKFLOW YAML)
 ------------------------------------------------------------
 [DITAMBAH]
 - Tiada

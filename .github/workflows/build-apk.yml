@@ -49,18 +49,13 @@ jobs:
           GENERATED_NOTES=""
           if [ -n "${GEMINI_API_KEY:-}" ]; then
             PROMPT_TEXT="Ringkaskan nota keluaran (release notes) dalam Bahasa Melayu yang kemas dan profesional untuk aplikasi Android NoteMy v${APP_VERSION} berdasarkan senarai commit berikut (guna bullet point ringkas, jangan reka ciri tiada):"$'\n'"${COMMIT_LOG}"
-            PAYLOAD=$(python3 -c 'import json,sys; print(json.dumps({"contents":[{"parts":[{"text":sys.stdin.read()}]}]}))' <<< "$PROMPT_TEXT")
+            PAYLOAD=$(printf '%s' "$PROMPT_TEXT" | python3 -c 'import json, sys; print(json.dumps({"contents": [{"parts": [{"text": sys.stdin.read()}]}]}))')
             RESPONSE=$(curl -sS --max-time 25 \
               -H "Content-Type: application/json" \
               -H "x-goog-api-key: ${GEMINI_API_KEY}" \
               -d "$PAYLOAD" \
               "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent" || true)
-            GENERATED_NOTES=$(python3 -c 'import json,sys
-try:
-    data = json.loads(sys.stdin.read())
-    print(data["candidates"][0]["content"]["parts"][0]["text"].strip())
-except Exception:
-    pass' <<< "$RESPONSE")
+            GENERATED_NOTES=$(printf '%s' "$RESPONSE" | python3 -c 'import json, sys; d = json.loads(sys.stdin.read() or "{}"); print((d.get("candidates") or [{}])[0].get("content", {}).get("parts", [{}])[0].get("text", "").strip())' 2>/dev/null || true)
           fi
 
           {
@@ -113,7 +108,12 @@ except Exception:
           printf '%s' "$KEYSTORE_B64" | base64 -d > "$KEYSTORE_FILE"
 
           BUILD_TOOLS=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1)
-          UNSIGNED_APK=$(find "$APK_DIR" -maxdepth 1 -name "*unsigned.apk" -o -name "*-release.apk" | head -n 1)
+          UNSIGNED_APK=$(find "$APK_DIR" -maxdepth 1 \( -name "*unsigned.apk" -o -name "*-release.apk" \) | head -n 1)
+
+          if [ -z "$UNSIGNED_APK" ]; then
+            echo "Ralat: Fail Release APK tidak ditemui di $APK_DIR"
+            exit 1
+          fi
 
           "$BUILD_TOOLS/zipalign" -v -p 4 "$UNSIGNED_APK" "$ALIGNED_APK"
 
