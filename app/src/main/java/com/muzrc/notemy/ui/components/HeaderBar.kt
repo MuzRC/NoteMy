@@ -17,15 +17,22 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Dashboard
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.FolderOpen
+import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Save
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -53,6 +60,7 @@ fun HeaderBar(
     onRunPreview: () -> Unit
 ) {
     val theme = LocalNoteMyTheme.current
+    var isMoreMenuOpen by remember { mutableStateOf(false) }
 
     Column(
         modifier = Modifier
@@ -70,7 +78,9 @@ fun HeaderBar(
             // Bahagian 1: Penjelajah Fail & Nama Aplikasi
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.weight(1f, fill = false)
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(end = 8.dp)
             ) {
                 Box(
                     modifier = Modifier
@@ -91,29 +101,20 @@ fun HeaderBar(
                     )
                 }
 
-                Spacer(modifier = Modifier.width(6.dp))
+                Spacer(modifier = Modifier.width(8.dp))
 
-                Column {
-                    Text(
-                        text = strings.appName,
-                        color = theme.textColor,
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1
-                    )
-                    if (!activeFileName.isNullOrBlank()) {
-                        Text(
-                            text = if (isUnsaved) "$activeFileName •" else activeFileName,
-                            color = if (isUnsaved) Color(0xFFFBBF24) else theme.tabText,
-                            fontSize = 10.sp,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                }
+                Text(
+                    text = strings.appName,
+                    color = theme.textColor,
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
 
-            // Bahagian 2: Butang Alat & Tindakan Utama (Jalankan)
+            // Bahagian 2: Butang Kerap Guna (Simpan, Cari, Jalankan) & Menu 3 Titik
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(2.dp)
@@ -147,42 +148,6 @@ fun HeaderBar(
                     )
                 }
 
-                IconButton(
-                    onClick = onOpenTemplates,
-                    modifier = Modifier.size(36.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Dashboard,
-                        contentDescription = strings.templates,
-                        tint = theme.tabText,
-                        modifier = Modifier.size(19.dp)
-                    )
-                }
-
-                IconButton(
-                    onClick = onExportZip,
-                    modifier = Modifier.size(36.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Download,
-                        contentDescription = strings.exportZip,
-                        tint = theme.tabText,
-                        modifier = Modifier.size(19.dp)
-                    )
-                }
-
-                IconButton(
-                    onClick = onOpenSettings,
-                    modifier = Modifier.size(36.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Settings,
-                        contentDescription = strings.settings,
-                        tint = theme.tabText,
-                        modifier = Modifier.size(19.dp)
-                    )
-                }
-
                 Spacer(modifier = Modifier.width(4.dp))
 
                 // Butang Jalankan (Hijau Zamrud #10B981 seperti asal)
@@ -207,8 +172,102 @@ fun HeaderBar(
                         color = Color.White,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold,
-                        maxLines = 1
+                        maxLines = 1,
+                        softWrap = false
                     )
+                }
+
+                Spacer(modifier = Modifier.width(2.dp))
+
+                Box {
+                    IconButton(
+                        onClick = { isMoreMenuOpen = true },
+                        modifier = Modifier.size(36.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.MoreVert,
+                            contentDescription = strings.moreOptions,
+                            tint = if (isMoreMenuOpen) theme.accentColor else theme.tabText,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+
+                    DropdownMenu(
+                        expanded = isMoreMenuOpen,
+                        onDismissRequest = { isMoreMenuOpen = false },
+                        modifier = Modifier.background(theme.appBarBg)
+                    ) {
+                        DropdownMenuItem(
+                            text = {
+                                Text(
+                                    text = strings.templates,
+                                    color = theme.textColor,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Medium
+                                )
+                            },
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = Icons.Rounded.Dashboard,
+                                    contentDescription = null,
+                                    tint = theme.tabText,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            },
+                            onClick = {
+                                isMoreMenuOpen = false
+                                onOpenTemplates()
+                            }
+                        )
+
+                        DropdownMenuItem(
+                            text = {
+                                Text(
+                                    text = strings.exportZip,
+                                    color = theme.textColor,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Medium
+                                )
+                            },
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = Icons.Rounded.Download,
+                                    contentDescription = null,
+                                    tint = theme.tabText,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            },
+                            onClick = {
+                                isMoreMenuOpen = false
+                                onExportZip()
+                            }
+                        )
+
+                        HorizontalDivider(thickness = 1.dp, color = theme.borderColor)
+
+                        DropdownMenuItem(
+                            text = {
+                                Text(
+                                    text = strings.settings,
+                                    color = theme.textColor,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Medium
+                                )
+                            },
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = Icons.Rounded.Settings,
+                                    contentDescription = null,
+                                    tint = theme.tabText,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            },
+                            onClick = {
+                                isMoreMenuOpen = false
+                                onOpenSettings()
+                            }
+                        )
+                    }
                 }
             }
         }
