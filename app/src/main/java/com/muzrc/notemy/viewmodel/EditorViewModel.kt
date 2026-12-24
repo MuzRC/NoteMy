@@ -6,6 +6,8 @@ import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.muzrc.notemy.BuildConfig
+import com.muzrc.notemy.data.AppPreferences
 import com.muzrc.notemy.data.ProjectExportManager
 import com.muzrc.notemy.data.StarterTemplates
 import com.muzrc.notemy.data.WorkspaceRepository
@@ -15,6 +17,12 @@ import com.muzrc.notemy.model.CursorPosition
 import com.muzrc.notemy.model.EditorSettings
 import com.muzrc.notemy.model.FileItem
 import com.muzrc.notemy.model.ProjectTemplate
+import com.muzrc.notemy.updater.ApkDownloadService
+import com.muzrc.notemy.updater.ApkInstaller
+import com.muzrc.notemy.updater.InstallLaunchStatus
+import com.muzrc.notemy.updater.ReleaseInfo
+import com.muzrc.notemy.updater.UpdateManager
+import com.muzrc.notemy.updater.UpdateUiState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -24,6 +32,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.File
 
 data class EditorUiState(
     val files: List<FileItem> = StarterTemplates.defaultFiles,
@@ -34,6 +43,7 @@ data class EditorUiState(
     val canRedo: Boolean = false,
     val isSidebarOpen: Boolean = false,
     val isPreviewOpen: Boolean = false,
+    val isSettingsOpen: Boolean = false,
     val isTemplatesOpen: Boolean = false,
     val isSearchOpen: Boolean = false,
     val searchQuery: String = "",
@@ -51,9 +61,14 @@ data class EditorUiState(
 class EditorViewModel(application: Application) : AndroidViewModel(application) {
 
     private val repository = WorkspaceRepository(application.applicationContext)
+    private val preferences = AppPreferences(application.applicationContext)
 
-    private val _uiState = MutableStateFlow(EditorUiState())
+    private val _uiState = MutableStateFlow(
+        EditorUiState(settings = preferences.loadSettings())
+    )
     val uiState: StateFlow<EditorUiState> = _uiState.asStateFlow()
+
+    val updateState: StateFlow<UpdateUiState> = ApkDownloadService.state
 
     private val historyMap = mutableMapOf<String, UndoStack>()
     private var autoSaveJob: Job? = null
@@ -96,7 +111,7 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
-    // --- Kawalan Panel & Modal ---
+    // --- Kawalan Panel, Modal & Tetapan ---
 
     fun toggleSidebar() {
         _uiState.update { it.copy(isSidebarOpen = !it.isSidebarOpen) }
@@ -114,12 +129,100 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
         _uiState.update { it.copy(isPreviewOpen = false) }
     }
 
+    fun openSettings() {
+        _uiState.update { it.copy(isSettingsOpen = true) }
+    }
+
+    fun closeSettings() {
+        _uiState.update { it.copy(isSettingsOpen = false) }
+    }
+
     fun openTemplates() {
         _uiState.update { it.copy(isTemplatesOpen = true) }
     }
 
     fun closeTemplates() {
         _uiState.update { it.copy(isTemplatesOpen = false) }
+    }
+
+    fun updateSettings(newSettings: EditorSettings) {
+        _uiState.update { it.copy(settings = newSettings) }
+        preferences.saveSettings(newSettings)
+    }
+
+    fun resetProjectToDefault() {
+        historyMap.clear()
+        val defaults = StarterTemplates.defaultFiles.map { it.copy(lastModified = System.currentTimeMillis()) }
+        defaults.filterNot { it.isFolder }.forEach { f ->
+            historyMap[f.id] = UndoStack.initial(f.content)
+        }
+        val firstActive = defaults.firstOrNull { it.isOpen && !it.isFolder }?.id
+            ?: defaults.firstOrNull { !it.isFolder }?.id
+
+        _uiState.update { state ->
+            state.copy(
+                files = defaults,
+                activeFileId = firstActive,
+                canUndo = false,
+                canRedo = false,
+                cursorPosition = CursorPosition(),
+                searchMatches = emptyList(),
+                currentMatchIndex = -1,
+                statusNotice = "Projek ditetapkan semula ke fail asal."
+            )
+        }
+        scheduleAutoSave(immediate = true)
+    }
+
+    // --- Sistem Kemas Kini Manual Dalam Aplikasi ---
+
+    fun checkForUpdates() {
+        if (updateState.value is UpdateUiState.Checking || updateState.value is UpdateUiState.Downloading) {
+            return
+        }
+        ApkDownloadService.setState(UpdateUiState.Checking)
+        viewModelScope.launch {
+            val result = UpdateManager.checkLatestRelease()
+            result.onSuccess { release ->
+                if (release != null) {
+                    ApkDownloadService.setState(UpdateUiState.Available(release))
+                } else {
+                    ApkDownloadService.setState(UpdateUiState.UpToDate(BuildConfig.VERSION_NAME))
+                }
+            }.onFailure {
+                ApkDownloadService.setState(
+                    UpdateUiState.Error("Gagal menyemak kemas kini. Pastikan sambungan internet aktif.")
+                )
+            }
+        }
+    }
+
+    fun startUpdateDownload(release: ReleaseInfo) {
+        ApkDownloadService.startDownload(getApplication(), release)
+    }
+
+    fun cancelUpdateDownload() {
+        ApkDownloadService.cancelDownload(getApplication())
+    }
+
+    fun installDownloadedApk(apkFilePath: String) {
+        val status = ApkInstaller.launchInstall(
+            context = getApplication(),
+            apkFile = File(apkFilePath),
+            openPermissionSettingsIfNeeded = true
+        )
+        when (status) {
+            InstallLaunchStatus.PERMISSION_REQUIRED -> {
+                showStatusNotice("Sila benarkan pemasangan aplikasi daripada NoteMy, kemudian ketik semula butang pasang.")
+            }
+            InstallLaunchStatus.INVALID_APK -> {
+                ApkDownloadService.setState(UpdateUiState.Error("Fail APK tidak ditemui atau rosak. Sila muat turun semula."))
+            }
+            InstallLaunchStatus.FAILED -> {
+                showStatusNotice("Gagal membuka pemasang sistem Android.")
+            }
+            InstallLaunchStatus.LAUNCHED -> Unit
+        }
     }
 
     // --- Operasi Tab & Fail ---

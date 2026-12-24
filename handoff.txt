@@ -8,7 +8,7 @@ Platform      : Android Natif (Kotlin + Jetpack Compose + Material 3)
 JDK / Gradle  : Java 21 / Gradle 8.9 / AGP 8.7.2 / Kotlin 2.0.21
 SDK           : compileSdk 35 | targetSdk 35 | minSdk 26
 Bahasa UI     : Dwi-Bahasa (Bahasa Melayu Lalai & English)
-Dikemas kini  : 2026-12-24 (Fasa 3)
+Dikemas kini  : 2026-12-24 (Fasa 4 - Lengkap)
 
 ------------------------------------------------------------
 0. PERATURAN TERAS SESI (DILARANG DIPADAM)
@@ -26,20 +26,26 @@ Dikemas kini  : 2026-12-24 (Fasa 3)
 ------------------------------------------------------------
 1. SPESIFIKASI & KESELAMATAN APLIKASI
 ------------------------------------------------------------
-- Penghijrahan Penuh: Android Natif (Kotlin + Jetpack Compose + Material 3, R8 aktif).
-- Perlindungan Data Sulit & Sensitif (Disahkan Fasa 1, 2 & 3):
+- Penghijrahan Penuh: 100% Android Natif (Kotlin + Jetpack Compose + Material 3, R8 aktif).
+- Perlindungan Data Sulit & Sensitif (Disahkan Fasa 1-4):
   * android:allowBackup="false", backup_rules.xml & data_extraction_rules.xml menyekat sandaran awan & pemindahan peranti bagi storan dalaman/pangkalan data/SharedPrefs.
   * android:usesCleartextTraffic="false" & network_security_config.xml mewajibkan HTTPS sahaja.
   * FileProvider dihadkan kepada subdirektori cache/updates/ & cache/exports/ sahaja.
-  * WorkspaceRepository & MainActivity menapis URI luaran (content:// & file:// sahaja, semakan canonicalPath menolak direktori peribadi & traversal "..", had bacaan 10 MB).
-  * ProjectExportManager mensanitasi nama fail & laluan entri ZIP bagi mengelak Zip Slip / path traversal.
-  * LivePreviewModal WebView dikunci ketat: allowFileAccess=false, allowContentAccess=false, databaseEnabled=false, geolocationEnabled=false, WebContentsDebuggingEnabled=false, MIXED_CONTENT_NEVER_ALLOW, sekat navigasi file:///content:// dalam WebViewClient, dan jambatan JavascriptInterface hanya terima log konsol (dihadkan 4,000 aksara/mesej & 300 mesej).
-  * Tiada pembalakan kandungan kod atau API key dalam APK. GEMINI_API_KEY hanya dalam CI GitHub Actions.
+  * ApkDownloadService ditetapkan android:exported="false" dengan foregroundServiceType="dataSync".
+  * UpdateManager & ApkDownloadService mengesahkan hos HTTPS dipercayai (github.com & *.githubusercontent.com) pada permintaan awal dan setiap lencongan (redirect).
+  * ApkInstaller mengesahkan laluan kanonik dalam cache/updates/ serta kepala magic ZIP/APK (0x50 0x4B) sebelum melancarkan pemasang sistem.
+  * WorkspaceRepository & MainActivity menapis URI luaran (content:// & file:// sahaja, semakan canonicalPath & had 10 MB).
+  * ProjectExportManager mensanitasi nama entri ZIP (anti-Zip-Slip).
+  * LivePreviewModal WebView dikunci ketat (allowFileAccess=false, allowContentAccess=false, databaseEnabled=false, WebContentsDebuggingEnabled=false, MIXED_CONTENT_NEVER_ALLOW).
+  * Tiada pembalakan kandungan kod atau suntikan API key dalam APK. GEMINI_API_KEY hanya dalam CI GitHub Actions.
+- Kemas Kini Manual Dalam Aplikasi (DISAHKAN FASA 4):
+  * Butang "Semak Kemas Kini" dalam SettingsModal menyemak keluaran GitHub MuzRC/NoteMy.
+  * Muat turun latar belakang melalui ApkDownloadService (ForegroundService + Partial WakeLock 15 minit maks) terus berjalan lancar walaupun skrin dimatikan.
+  * Pemasangan automatik satu-kali melalui ApkInstaller (Main Looper Handler + FileProvider) sebaik selesai muat turun tanpa membekukan UI, berserta notifikasi siap dipasang dan semakan kebenaran REQUEST_INSTALL_PACKAGES.
 - Perlindungan Prestasi Fail Besar: Had automatik 100 KB mematikan pewarnaan sintaks sementara apabila membuka fail besar.
-- Ikon Pelancar: Pek ikon mipmap-* asal NoteMy berada dalam app/src/main/res/.
 
 ------------------------------------------------------------
-2. STRUKTUR DIREKTORI SEMASA (FASA 3)
+2. STRUKTUR DIREKTORI SEMASA (FASA 4 - LENGKAP)
 ------------------------------------------------------------
 NoteMy/
 ├── .github/
@@ -62,6 +68,7 @@ NoteMy/
         │   ├── MainActivity.kt
         │   ├── NoteMyApplication.kt
         │   ├── data/
+        │   │   ├── AppPreferences.kt
         │   │   ├── ProjectExportManager.kt
         │   │   ├── StarterTemplates.kt
         │   │   └── WorkspaceRepository.kt
@@ -80,10 +87,16 @@ NoteMy/
         │   │   │   ├── HeaderBar.kt
         │   │   │   ├── LivePreviewModal.kt
         │   │   │   ├── QuickKeysBar.kt
+        │   │   │   ├── SettingsModal.kt
         │   │   │   ├── TabBar.kt
         │   │   │   └── TemplatesModal.kt
         │   │   └── theme/
         │   │       └── Theme.kt
+        │   ├── updater/
+        │   │   ├── ApkDownloadService.kt
+        │   │   ├── ApkInstaller.kt
+        │   │   ├── UpdateManager.kt
+        │   │   └── UpdateModels.kt
         │   └── viewmodel/
         │       └── EditorViewModel.kt
         └── res/
@@ -108,31 +121,32 @@ NoteMy/
 - Semakan penuh repositori asal (semakan1, semakan2, semakan3) & pengesahan rahsia CI GitHub.
 - FASA 1: Rangka projek Android Natif (Kotlin + Compose + Material 3, Java 21, Gradle 8.9, R8 aktif), pengukuhan keselamatan, 6 tema visual, model data, 3 templat permulaan, dwi-bahasa (BM/EN), pemulihan pek ikon asal, dan workflow CI GitHub Actions selamat.
 - FASA 2: Enjin Editor Kod Natif (SyntaxHighlighter + mod fail besar 100 KB, EditorController + UndoStack 30 langkah, HeaderBar, TabBar, EditorSearchBar, QuickKeysBar 26 simbol + Format, CodeEditorView + EditorGutter selaras Word Wrap + EditorStatusBar).
-- FASA 3:
-  * Menjana WorkspaceRepository.kt: simpan automatik atomik (notemy_workspace.json dalam filesDir), pengendali baca/tulis Open With (content:// & file://, sokongan .ts video/mp2t, semakan keselamatan canonicalPath & had 10 MB).
-  * Menjana ProjectExportManager.kt: eksport keseluruhan projek ke ZIP & eksport fail tunggal terus ke folder Download/NoteMy via MediaStore.Downloads (anti-Zip-Slip).
-  * Menjana FileExplorerDrawer.kt: panel sisi animasi penuh (cipta fail automatik File 1.txt, cipta folder inline, pokok folder expand/collapse, tukar nama, dialog pengesahan padam, import berbilang fail, eksport fail tunggal, dan butang Simpan ke Fail Asal untuk fail Open With).
-  * Menjana TemplatesModal.kt: pemilih 3 templat projek dengan dialog pengesahan.
-  * Menjana LivePreviewModal.kt: WebView natif terkunci keselamatan (gabung inline CSS/JS, penukar paparan Responsif/Tablet/Telefon, konsol log bertapis, dan REPL JavaScript interaktif).
-  * Mengemaskini EditorViewModel.kt (AndroidViewModel + debounce simpan automatik 800ms) dan MainActivity.kt (Open With langsung, OpenMultipleDocuments, BackHandler berlapis).
+- FASA 3: Storan ruang kerja atomik (WorkspaceRepository), FileExplorerDrawer penuh, pengendali Open With (simpan balik ke fail asal / eksport Download), eksport ZIP & fail tunggal (ProjectExportManager), TemplatesModal, dan LivePreviewModal WebView natif + konsol log bertapis + REPL JS.
+- FASA 4:
+  * Menjana AppPreferences.kt untuk simpanan kekal semua tetapan editor & bahasa dalam SharedPreferences peribadi.
+  * Menjana modul In-App Updater lengkap: UpdateModels.kt, UpdateManager.kt (semak GitHub Releases MuzRC/NoteMy + tapis hos HTTPS), ApkInstaller.kt (pengesahan kanonik & magic PK + auto-pasang bebas install freeze via Main Looper + semakan REQUEST_INSTALL_PACKAGES), dan ApkDownloadService.kt (ForegroundService dataSync + Partial WakeLock untuk muat turun berterusan semasa skrin padam).
+  * Menjana SettingsModal.kt penuh (6 tema visual, slider saiz fon 11-22, lebar tab 2/4 ruang, 4 togol editor termasuk Bar Kekunci Pantas, tukar bahasa BM/EN, seksyen Kemas Kini Aplikasi manual, dan tetapan semula projek dengan pengesahan).
+  * Mengemaskini AndroidManifest.xml (daftar ApkDownloadService exported=false), EditorViewModel.kt, dan MainActivity.kt (permintaan runtime POST_NOTIFICATIONS Android 13+, sambungan SettingsModal & BackHandler penuh).
 
 [SEDANG DILAKSANAKAN]
-- Ekstrak ZIP Fasa 3 ke ~/NoteMy dan push ke GitHub melalui Termux.
+- Ekstrak ZIP Fasa 4 ke ~/NoteMy, push ke GitHub melalui Termux, dan jalankan binaan Release APK penuh di GitHub Actions.
 
 [DALAM PERANCANGAN]
-- FASA 4: Skrin Tetapan penuh (AppPreferences simpanan kekal, pemilih 6 tema, saiz fon 11-22, lebar tab 2/4, togol Word Wrap/Nombor Baris/Auto-Tutup/Kekunci Pantas, tukar bahasa BM/EN, tetapan semula projek) dan sistem Kemas Kini Manual Dalam Aplikasi (UpdateManager semak GitHub Releases MuzRC/NoteMy, ApkDownloadService ForegroundService + WakeLock untuk muat turun semasa skrin padam, dan ApkInstaller auto-pasang satu-kali bebas install freeze).
+- Ujian lapangan APK Release pada telefon Android 13 (editor, Open With fail .ts/.txt/.json, Live Preview + REPL, eksport ZIP ke Download/NoteMy, penukaran tema & bahasa, serta ujian kemas kini manual dalam aplikasi semasa skrin padam).
 
 ------------------------------------------------------------
-4. REKOD PERUBAHAN STRUKTUR FAIL (FASA 3)
+4. REKOD PERUBAHAN STRUKTUR FAIL (FASA 4)
 ------------------------------------------------------------
 [DITAMBAH / DIJANA]
-- app/src/main/java/com/muzrc/notemy/data/WorkspaceRepository.kt
-- app/src/main/java/com/muzrc/notemy/data/ProjectExportManager.kt
-- app/src/main/java/com/muzrc/notemy/ui/components/FileExplorerDrawer.kt
-- app/src/main/java/com/muzrc/notemy/ui/components/TemplatesModal.kt
-- app/src/main/java/com/muzrc/notemy/ui/components/LivePreviewModal.kt
+- app/src/main/java/com/muzrc/notemy/data/AppPreferences.kt
+- app/src/main/java/com/muzrc/notemy/updater/UpdateModels.kt
+- app/src/main/java/com/muzrc/notemy/updater/UpdateManager.kt
+- app/src/main/java/com/muzrc/notemy/updater/ApkInstaller.kt
+- app/src/main/java/com/muzrc/notemy/updater/ApkDownloadService.kt
+- app/src/main/java/com/muzrc/notemy/ui/components/SettingsModal.kt
 
 [DIUBAH]
+- app/src/main/AndroidManifest.xml
 - app/src/main/java/com/muzrc/notemy/viewmodel/EditorViewModel.kt
 - app/src/main/java/com/muzrc/notemy/MainActivity.kt
 - handoff.txt

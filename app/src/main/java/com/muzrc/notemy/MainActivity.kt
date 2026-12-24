@@ -1,7 +1,10 @@
 package com.muzrc.notemy
 
+import android.Manifest
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -41,12 +44,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.muzrc.notemy.editor.EditorController
 import com.muzrc.notemy.i18n.AppStrings
@@ -58,11 +63,13 @@ import com.muzrc.notemy.ui.components.FileExplorerDrawer
 import com.muzrc.notemy.ui.components.HeaderBar
 import com.muzrc.notemy.ui.components.LivePreviewModal
 import com.muzrc.notemy.ui.components.QuickKeysBar
+import com.muzrc.notemy.ui.components.SettingsModal
 import com.muzrc.notemy.ui.components.TabBar
 import com.muzrc.notemy.ui.components.TemplatesModal
 import com.muzrc.notemy.ui.theme.EditorThemes
 import com.muzrc.notemy.ui.theme.LocalNoteMyTheme
 import com.muzrc.notemy.ui.theme.NoteMyTheme
+import com.muzrc.notemy.updater.ReleaseInfo
 import com.muzrc.notemy.viewmodel.EditorViewModel
 
 class MainActivity : ComponentActivity() {
@@ -158,10 +165,23 @@ private fun NoteMyWorkspaceScreen(
     viewModel: EditorViewModel,
     strings: AppStrings
 ) {
+    val context = LocalContext.current
     val uiState by viewModel.uiState.collectAsState()
+    val updateState by viewModel.updateState.collectAsState()
     val theme = LocalNoteMyTheme.current
     val activeFile = uiState.activeFile
     val snackbarHostState = remember { SnackbarHostState() }
+
+    var pendingDownloadRelease by remember { mutableStateOf<ReleaseInfo?>(null) }
+
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { _ ->
+        pendingDownloadRelease?.let { rel ->
+            viewModel.startUpdateDownload(rel)
+            pendingDownloadRelease = null
+        }
+    }
 
     val importLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenMultipleDocuments()
@@ -202,6 +222,7 @@ private fun NoteMyWorkspaceScreen(
 
     // Keutamaan butang Back fizikal Android
     val hasOverlayOpen = uiState.isPreviewOpen ||
+        uiState.isSettingsOpen ||
         uiState.isTemplatesOpen ||
         uiState.isSidebarOpen ||
         uiState.isSearchOpen
@@ -209,6 +230,7 @@ private fun NoteMyWorkspaceScreen(
     BackHandler(enabled = hasOverlayOpen) {
         when {
             uiState.isPreviewOpen -> viewModel.closePreview()
+            uiState.isSettingsOpen -> viewModel.closeSettings()
             uiState.isTemplatesOpen -> viewModel.closeTemplates()
             uiState.isSidebarOpen -> viewModel.closeSidebar()
             uiState.isSearchOpen -> viewModel.closeSearch()
@@ -240,9 +262,7 @@ private fun NoteMyWorkspaceScreen(
                     onToggleSearch = { viewModel.toggleSearch() },
                     onOpenTemplates = { viewModel.openTemplates() },
                     onExportZip = { viewModel.exportProjectZip() },
-                    onOpenSettings = {
-                        viewModel.showStatusNotice("${strings.settings} & Kemas Kini Manual akan diaktifkan pada Fasa 4.")
-                    },
+                    onOpenSettings = { viewModel.openSettings() },
                     onRunPreview = { viewModel.openPreview() }
                 )
 
@@ -329,7 +349,6 @@ private fun NoteMyWorkspaceScreen(
                 )
             }
 
-            // Panel sisi Penjelajah Fail
             FileExplorerDrawer(
                 isOpen = uiState.isSidebarOpen,
                 files = uiState.files,
@@ -348,7 +367,6 @@ private fun NoteMyWorkspaceScreen(
         }
     }
 
-    // Modal Templat Projek
     TemplatesModal(
         isOpen = uiState.isTemplatesOpen,
         language = uiState.settings.language,
@@ -357,12 +375,35 @@ private fun NoteMyWorkspaceScreen(
         onSelectTemplate = { viewModel.applyTemplate(it) }
     )
 
-    // Modal Pratonton Langsung WebView + Konsol + REPL
     LivePreviewModal(
         isOpen = uiState.isPreviewOpen,
         files = uiState.files,
         strings = strings,
         onDismiss = { viewModel.closePreview() }
+    )
+
+    SettingsModal(
+        isOpen = uiState.isSettingsOpen,
+        settings = uiState.settings,
+        strings = strings,
+        updateState = updateState,
+        onDismiss = { viewModel.closeSettings() },
+        onUpdateSettings = { viewModel.updateSettings(it) },
+        onCheckForUpdates = { viewModel.checkForUpdates() },
+        onStartDownloadUpdate = { release ->
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS)
+                != PackageManager.PERMISSION_GRANTED
+            ) {
+                pendingDownloadRelease = release
+                notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            } else {
+                viewModel.startUpdateDownload(release)
+            }
+        },
+        onCancelDownloadUpdate = { viewModel.cancelUpdateDownload() },
+        onInstallDownloadedApk = { path -> viewModel.installDownloadedApk(path) },
+        onResetProject = { viewModel.resetProjectToDefault() }
     )
 }
 
