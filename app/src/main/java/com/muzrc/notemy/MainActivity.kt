@@ -6,8 +6,10 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -52,9 +54,12 @@ import com.muzrc.notemy.i18n.StringsProvider
 import com.muzrc.notemy.ui.components.CodeEditorView
 import com.muzrc.notemy.ui.components.EditorSearchBar
 import com.muzrc.notemy.ui.components.EditorStatusBar
+import com.muzrc.notemy.ui.components.FileExplorerDrawer
 import com.muzrc.notemy.ui.components.HeaderBar
+import com.muzrc.notemy.ui.components.LivePreviewModal
 import com.muzrc.notemy.ui.components.QuickKeysBar
 import com.muzrc.notemy.ui.components.TabBar
+import com.muzrc.notemy.ui.components.TemplatesModal
 import com.muzrc.notemy.ui.theme.EditorThemes
 import com.muzrc.notemy.ui.theme.LocalNoteMyTheme
 import com.muzrc.notemy.ui.theme.NoteMyTheme
@@ -77,6 +82,13 @@ class MainActivity : ComponentActivity() {
             }
             val strings = remember(uiState.settings.language) {
                 StringsProvider.get(uiState.settings.language)
+            }
+
+            // Buka fail luar (Open With) secara automatik ke dalam tab editor
+            LaunchedEffect(pendingExternalUri) {
+                val uri = pendingExternalUri ?: return@LaunchedEffect
+                viewModel.openExternalUri(uri)
+                pendingExternalUri = null
             }
 
             LaunchedEffect(activeTheme) {
@@ -151,6 +163,14 @@ private fun NoteMyWorkspaceScreen(
     val activeFile = uiState.activeFile
     val snackbarHostState = remember { SnackbarHostState() }
 
+    val importLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenMultipleDocuments()
+    ) { uris ->
+        if (uris.isNotEmpty()) {
+            viewModel.importExternalUris(uris)
+        }
+    }
+
     var editorValue by remember(activeFile?.id) {
         mutableStateOf(TextFieldValue(text = activeFile?.content.orEmpty()))
     }
@@ -180,8 +200,19 @@ private fun NoteMyWorkspaceScreen(
         viewModel.clearStatusNotice()
     }
 
-    BackHandler(enabled = uiState.isSearchOpen) {
-        viewModel.closeSearch()
+    // Keutamaan butang Back fizikal Android
+    val hasOverlayOpen = uiState.isPreviewOpen ||
+        uiState.isTemplatesOpen ||
+        uiState.isSidebarOpen ||
+        uiState.isSearchOpen
+
+    BackHandler(enabled = hasOverlayOpen) {
+        when {
+            uiState.isPreviewOpen -> viewModel.closePreview()
+            uiState.isTemplatesOpen -> viewModel.closeTemplates()
+            uiState.isSidebarOpen -> viewModel.closeSidebar()
+            uiState.isSearchOpen -> viewModel.closeSearch()
+        }
     }
 
     Scaffold(
@@ -193,120 +224,146 @@ private fun NoteMyWorkspaceScreen(
         containerColor = theme.bg,
         snackbarHost = { SnackbarHost(hostState = snackbarHostState) }
     ) { innerPadding ->
-        Column(
+        Box(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
         ) {
-            HeaderBar(
-                strings = strings,
-                isSidebarOpen = uiState.isSidebarOpen,
-                isSearchOpen = uiState.isSearchOpen,
-                activeFileName = activeFile?.name,
-                isUnsaved = activeFile?.isUnsaved == true,
-                onToggleSidebar = {
-                    viewModel.showStatusNotice("${strings.fileExplorer} akan diaktifkan pada Fasa 3.")
-                },
-                onToggleSearch = { viewModel.toggleSearch() },
-                onOpenTemplates = {
-                    viewModel.showStatusNotice("${strings.templates} akan diaktifkan pada Fasa 3.")
-                },
-                onExportZip = {
-                    viewModel.showStatusNotice("${strings.exportZip} akan diaktifkan pada Fasa 3.")
-                },
-                onOpenSettings = {
-                    viewModel.showStatusNotice("${strings.settings} & Kemas Kini Manual akan diaktifkan pada Fasa 4.")
-                },
-                onRunPreview = {
-                    viewModel.showStatusNotice("${strings.webPreview} WebView natif akan diaktifkan pada Fasa 3.")
-                }
-            )
+            Column(modifier = Modifier.fillMaxSize()) {
+                HeaderBar(
+                    strings = strings,
+                    isSidebarOpen = uiState.isSidebarOpen,
+                    isSearchOpen = uiState.isSearchOpen,
+                    activeFileName = activeFile?.name,
+                    isUnsaved = activeFile?.isUnsaved == true,
+                    onToggleSidebar = { viewModel.toggleSidebar() },
+                    onToggleSearch = { viewModel.toggleSearch() },
+                    onOpenTemplates = { viewModel.openTemplates() },
+                    onExportZip = { viewModel.exportProjectZip() },
+                    onOpenSettings = {
+                        viewModel.showStatusNotice("${strings.settings} & Kemas Kini Manual akan diaktifkan pada Fasa 4.")
+                    },
+                    onRunPreview = { viewModel.openPreview() }
+                )
 
-            TabBar(
+                TabBar(
+                    files = uiState.files,
+                    activeFileId = uiState.activeFileId,
+                    strings = strings,
+                    onSelectTab = { viewModel.selectTab(it) },
+                    onCloseTab = { viewModel.closeTab(it) },
+                    onCloseAll = { viewModel.closeAllTabs() }
+                )
+
+                if (uiState.isSearchOpen && activeFile != null) {
+                    EditorSearchBar(
+                        strings = strings,
+                        searchQuery = uiState.searchQuery,
+                        replaceQuery = uiState.replaceQuery,
+                        matchCase = uiState.matchCase,
+                        matchCount = uiState.searchMatches.size,
+                        currentMatchIndex = uiState.currentMatchIndex,
+                        onSearchQueryChange = { viewModel.updateSearchQuery(it) },
+                        onReplaceQueryChange = { viewModel.updateReplaceQuery(it) },
+                        onToggleMatchCase = { viewModel.toggleMatchCase() },
+                        onPrevMatch = { viewModel.prevMatch() },
+                        onNextMatch = { viewModel.nextMatch() },
+                        onReplace = { viewModel.replaceCurrentMatch() },
+                        onReplaceAll = { viewModel.replaceAllMatches() },
+                        onClose = { viewModel.closeSearch() }
+                    )
+                }
+
+                if (activeFile != null) {
+                    CodeEditorView(
+                        file = activeFile,
+                        textFieldValue = editorValue,
+                        settings = uiState.settings,
+                        strings = strings,
+                        searchMatches = uiState.searchMatches,
+                        activeMatchIndex = uiState.currentMatchIndex,
+                        onValueChange = { incoming ->
+                            val processed = EditorController.applySmartTextChange(
+                                oldValue = editorValue,
+                                newValue = incoming,
+                                settings = uiState.settings
+                            )
+                            editorValue = processed
+                            val cursorPos = EditorController.computeCursorPosition(processed)
+                            viewModel.onActiveContentChanged(processed.text, cursorPos)
+                        },
+                        modifier = Modifier.weight(1f)
+                    )
+                } else {
+                    EmptyEditorPlaceholder(
+                        strings = strings,
+                        onOpenExplorer = { viewModel.toggleSidebar() },
+                        onCreateMainJs = { viewModel.createQuickFile("main.js") },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+
+                if (uiState.settings.quickKeysVisible && activeFile != null) {
+                    QuickKeysBar(
+                        strings = strings,
+                        tabSize = uiState.settings.tabSize,
+                        canUndo = uiState.canUndo,
+                        canRedo = uiState.canRedo,
+                        onInsertText = { textToInsert, offset ->
+                            val updated = EditorController.insertQuickText(editorValue, textToInsert, offset)
+                            editorValue = updated
+                            val cursorPos = EditorController.computeCursorPosition(updated)
+                            viewModel.onActiveContentChanged(updated.text, cursorPos)
+                        },
+                        onUndo = { viewModel.undo() },
+                        onRedo = { viewModel.redo() },
+                        onFormat = { viewModel.formatActiveCode() }
+                    )
+                }
+
+                EditorStatusBar(
+                    strings = strings,
+                    cursorPosition = uiState.cursorPosition,
+                    language = activeFile?.language,
+                    tabSize = uiState.settings.tabSize
+                )
+            }
+
+            // Panel sisi Penjelajah Fail
+            FileExplorerDrawer(
+                isOpen = uiState.isSidebarOpen,
                 files = uiState.files,
                 activeFileId = uiState.activeFileId,
                 strings = strings,
-                onSelectTab = { viewModel.selectTab(it) },
-                onCloseTab = { viewModel.closeTab(it) },
-                onCloseAll = { viewModel.closeAllTabs() }
-            )
-
-            if (uiState.isSearchOpen && activeFile != null) {
-                EditorSearchBar(
-                    strings = strings,
-                    searchQuery = uiState.searchQuery,
-                    replaceQuery = uiState.replaceQuery,
-                    matchCase = uiState.matchCase,
-                    matchCount = uiState.searchMatches.size,
-                    currentMatchIndex = uiState.currentMatchIndex,
-                    onSearchQueryChange = { viewModel.updateSearchQuery(it) },
-                    onReplaceQueryChange = { viewModel.updateReplaceQuery(it) },
-                    onToggleMatchCase = { viewModel.toggleMatchCase() },
-                    onPrevMatch = { viewModel.prevMatch() },
-                    onNextMatch = { viewModel.nextMatch() },
-                    onReplace = { viewModel.replaceCurrentMatch() },
-                    onReplaceAll = { viewModel.replaceAllMatches() },
-                    onClose = { viewModel.closeSearch() }
-                )
-            }
-
-            if (activeFile != null) {
-                CodeEditorView(
-                    file = activeFile,
-                    textFieldValue = editorValue,
-                    settings = uiState.settings,
-                    strings = strings,
-                    searchMatches = uiState.searchMatches,
-                    activeMatchIndex = uiState.currentMatchIndex,
-                    onValueChange = { incoming ->
-                        val processed = EditorController.applySmartTextChange(
-                            oldValue = editorValue,
-                            newValue = incoming,
-                            settings = uiState.settings
-                        )
-                        editorValue = processed
-                        val cursorPos = EditorController.computeCursorPosition(processed)
-                        viewModel.onActiveContentChanged(processed.text, cursorPos)
-                    },
-                    modifier = Modifier.weight(1f)
-                )
-            } else {
-                EmptyEditorPlaceholder(
-                    strings = strings,
-                    onOpenExplorer = {
-                        viewModel.showStatusNotice("${strings.fileExplorer} akan diaktifkan pada Fasa 3.")
-                    },
-                    onCreateMainJs = { viewModel.createQuickFile("main.js") },
-                    modifier = Modifier.weight(1f)
-                )
-            }
-
-            if (uiState.settings.quickKeysVisible && activeFile != null) {
-                QuickKeysBar(
-                    strings = strings,
-                    tabSize = uiState.settings.tabSize,
-                    canUndo = uiState.canUndo,
-                    canRedo = uiState.canRedo,
-                    onInsertText = { textToInsert, offset ->
-                        val updated = EditorController.insertQuickText(editorValue, textToInsert, offset)
-                        editorValue = updated
-                        val cursorPos = EditorController.computeCursorPosition(updated)
-                        viewModel.onActiveContentChanged(updated.text, cursorPos)
-                    },
-                    onUndo = { viewModel.undo() },
-                    onRedo = { viewModel.redo() },
-                    onFormat = { viewModel.formatActiveCode() }
-                )
-            }
-
-            EditorStatusBar(
-                strings = strings,
-                cursorPosition = uiState.cursorPosition,
-                language = activeFile?.language,
-                tabSize = uiState.settings.tabSize
+                onClose = { viewModel.closeSidebar() },
+                onSelectFile = { viewModel.selectTab(it) },
+                onQuickCreateFile = { viewModel.createAutoNumberedFile() },
+                onCreateFolder = { viewModel.createFolder(it) },
+                onRenameFile = { id, name -> viewModel.renameFile(id, name) },
+                onDeleteFile = { viewModel.deleteFile(it) },
+                onExportSingleFile = { viewModel.exportSingleFile(it) },
+                onSaveBackOriginal = { viewModel.saveBackToOriginal(it) },
+                onImportFilesClick = { importLauncher.launch(arrayOf("*/*")) }
             )
         }
     }
+
+    // Modal Templat Projek
+    TemplatesModal(
+        isOpen = uiState.isTemplatesOpen,
+        language = uiState.settings.language,
+        strings = strings,
+        onDismiss = { viewModel.closeTemplates() },
+        onSelectTemplate = { viewModel.applyTemplate(it) }
+    )
+
+    // Modal Pratonton Langsung WebView + Konsol + REPL
+    LivePreviewModal(
+        isOpen = uiState.isPreviewOpen,
+        files = uiState.files,
+        strings = strings,
+        onDismiss = { viewModel.closePreview() }
+    )
 }
 
 @Composable

@@ -1,18 +1,29 @@
 package com.muzrc.notemy.viewmodel
 
+import android.app.Application
+import android.net.Uri
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
-import androidx.lifecycle.ViewModel
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import com.muzrc.notemy.data.ProjectExportManager
 import com.muzrc.notemy.data.StarterTemplates
+import com.muzrc.notemy.data.WorkspaceRepository
 import com.muzrc.notemy.editor.EditorController
 import com.muzrc.notemy.editor.UndoStack
 import com.muzrc.notemy.model.CursorPosition
 import com.muzrc.notemy.model.EditorSettings
 import com.muzrc.notemy.model.FileItem
+import com.muzrc.notemy.model.ProjectTemplate
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 data class EditorUiState(
     val files: List<FileItem> = StarterTemplates.defaultFiles,
@@ -22,6 +33,8 @@ data class EditorUiState(
     val canUndo: Boolean = false,
     val canRedo: Boolean = false,
     val isSidebarOpen: Boolean = false,
+    val isPreviewOpen: Boolean = false,
+    val isTemplatesOpen: Boolean = false,
     val isSearchOpen: Boolean = false,
     val searchQuery: String = "",
     val replaceQuery: String = "",
@@ -35,14 +48,32 @@ data class EditorUiState(
         get() = files.firstOrNull { it.id == activeFileId }
 }
 
-class EditorViewModel : ViewModel() {
+class EditorViewModel(application: Application) : AndroidViewModel(application) {
+
+    private val repository = WorkspaceRepository(application.applicationContext)
 
     private val _uiState = MutableStateFlow(EditorUiState())
     val uiState: StateFlow<EditorUiState> = _uiState.asStateFlow()
 
     private val historyMap = mutableMapOf<String, UndoStack>()
+    private var autoSaveJob: Job? = null
 
     init {
+        val saved = repository.loadWorkspace()
+        if (saved != null && saved.files.isNotEmpty()) {
+            val validActiveId = saved.activeFileId?.takeIf { id ->
+                saved.files.any { it.id == id && !it.isFolder }
+            } ?: saved.files.firstOrNull { it.isOpen && !it.isFolder }?.id
+                ?: saved.files.firstOrNull { !it.isFolder }?.id
+
+            _uiState.update {
+                it.copy(
+                    files = saved.files,
+                    activeFileId = validActiveId
+                )
+            }
+        }
+
         _uiState.value.files
             .filterNot { it.isFolder }
             .forEach { file ->
@@ -54,16 +85,59 @@ class EditorViewModel : ViewModel() {
         return historyMap.getOrPut(fileId) { UndoStack.initial(currentContent) }
     }
 
+    private fun scheduleAutoSave(immediate: Boolean = false) {
+        autoSaveJob?.cancel()
+        autoSaveJob = viewModelScope.launch(Dispatchers.IO) {
+            if (!immediate) {
+                delay(800L)
+            }
+            val snapshot = _uiState.value
+            repository.saveWorkspace(snapshot.files, snapshot.activeFileId)
+        }
+    }
+
+    // --- Kawalan Panel & Modal ---
+
+    fun toggleSidebar() {
+        _uiState.update { it.copy(isSidebarOpen = !it.isSidebarOpen) }
+    }
+
+    fun closeSidebar() {
+        _uiState.update { it.copy(isSidebarOpen = false) }
+    }
+
+    fun openPreview() {
+        _uiState.update { it.copy(isPreviewOpen = true) }
+    }
+
+    fun closePreview() {
+        _uiState.update { it.copy(isPreviewOpen = false) }
+    }
+
+    fun openTemplates() {
+        _uiState.update { it.copy(isTemplatesOpen = true) }
+    }
+
+    fun closeTemplates() {
+        _uiState.update { it.copy(isTemplatesOpen = false) }
+    }
+
+    // --- Operasi Tab & Fail ---
+
     fun selectTab(fileId: String) {
         val target = _uiState.value.files.firstOrNull { it.id == fileId && !it.isFolder } ?: return
         val stack = stackFor(target.id, target.content)
         _uiState.update { state ->
+            val updatedFiles = state.files.map { f ->
+                if (f.id == target.id && !f.isOpen) f.copy(isOpen = true) else f
+            }
             val matches = if (state.isSearchOpen && state.searchQuery.isNotEmpty()) {
                 EditorController.findMatches(target.content, state.searchQuery, state.matchCase)
             } else {
                 emptyList()
             }
             state.copy(
+                files = updatedFiles,
                 activeFileId = target.id,
                 canUndo = stack.canUndo,
                 canRedo = stack.canRedo,
@@ -73,6 +147,7 @@ class EditorViewModel : ViewModel() {
                 pendingSelectionOverride = null
             )
         }
+        scheduleAutoSave()
     }
 
     fun closeTab(fileId: String) {
@@ -98,6 +173,7 @@ class EditorViewModel : ViewModel() {
                 currentMatchIndex = -1
             )
         }
+        scheduleAutoSave(immediate = true)
     }
 
     fun closeAllTabs() {
@@ -112,17 +188,28 @@ class EditorViewModel : ViewModel() {
                 currentMatchIndex = -1
             )
         }
+        scheduleAutoSave(immediate = true)
+    }
+
+    fun createAutoNumberedFile() {
+        val existingLower = _uiState.value.files.map { it.name.lowercase() }.toSet()
+        var count = 1
+        while (existingLower.contains("file $count.txt")) {
+            count++
+        }
+        createQuickFile("File $count.txt")
     }
 
     fun createQuickFile(name: String = "main.js") {
+        val cleaned = WorkspaceRepository.sanitizeFileName(name).ifBlank { "File 1.txt" }
         val existingLower = _uiState.value.files.map { it.name.lowercase() }.toSet()
-        var finalName = name
+        var finalName = cleaned
         if (existingLower.contains(finalName.lowercase())) {
-            val base = name.substringBeforeLast('.', name)
-            val ext = name.substringAfterLast('.', "")
+            val base = cleaned.substringBeforeLast('.', cleaned)
+            val ext = cleaned.substringAfterLast('.', "")
             var idx = 1
             while (existingLower.contains(finalName.lowercase())) {
-                finalName = if (ext.isNotEmpty()) "${base}_$idx.$ext" else "${base}_$idx"
+                finalName = if (ext.isNotEmpty() && cleaned.contains('.')) "${base}_$idx.$ext" else "${base}_$idx"
                 idx++
             }
         }
@@ -151,7 +238,301 @@ class EditorViewModel : ViewModel() {
                 cursorPosition = CursorPosition()
             )
         }
+        scheduleAutoSave(immediate = true)
     }
+
+    fun createFolder(name: String) {
+        val cleaned = WorkspaceRepository.sanitizeFileName(name)
+        if (cleaned.isBlank()) return
+
+        val folder = FileItem(
+            id = "dir_${System.currentTimeMillis()}",
+            name = cleaned,
+            path = "/$cleaned",
+            content = "",
+            language = "text",
+            isFolder = true,
+            parentId = null,
+            isOpen = false,
+            isUnsaved = false
+        )
+
+        _uiState.update { state ->
+            state.copy(files = state.files + folder)
+        }
+        scheduleAutoSave(immediate = true)
+    }
+
+    fun renameFile(fileId: String, newName: String) {
+        val cleaned = WorkspaceRepository.sanitizeFileName(newName)
+        if (cleaned.isBlank()) return
+
+        _uiState.update { state ->
+            val updatedFiles = state.files.map { file ->
+                if (file.id == fileId) {
+                    file.copy(
+                        name = cleaned,
+                        path = "/$cleaned",
+                        language = if (file.isFolder) file.language else StarterTemplates.detectLanguage(cleaned),
+                        lastModified = System.currentTimeMillis()
+                    )
+                } else {
+                    file
+                }
+            }
+            state.copy(files = updatedFiles)
+        }
+        scheduleAutoSave(immediate = true)
+    }
+
+    fun deleteFile(fileId: String) {
+        _uiState.update { state ->
+            val idsToRemove = mutableSetOf(fileId)
+            var added: Boolean
+            do {
+                added = false
+                state.files.forEach { item ->
+                    if (item.parentId in idsToRemove && idsToRemove.add(item.id)) {
+                        added = true
+                    }
+                }
+            } while (added)
+
+            idsToRemove.forEach { historyMap.remove(it) }
+
+            val remaining = state.files.filterNot { it.id in idsToRemove }
+            val nextActiveId = if (state.activeFileId in idsToRemove) {
+                remaining.firstOrNull { it.isOpen && !it.isFolder }?.id
+            } else {
+                state.activeFileId
+            }
+            val nextFile = remaining.firstOrNull { it.id == nextActiveId }
+            val nextStack = nextFile?.let { stackFor(it.id, it.content) }
+
+            state.copy(
+                files = remaining,
+                activeFileId = nextActiveId,
+                canUndo = nextStack?.canUndo ?: false,
+                canRedo = nextStack?.canRedo ?: false,
+                cursorPosition = CursorPosition(),
+                searchMatches = emptyList(),
+                currentMatchIndex = -1
+            )
+        }
+        scheduleAutoSave(immediate = true)
+    }
+
+    fun applyTemplate(template: ProjectTemplate) {
+        historyMap.clear()
+        val freshFiles = template.files.map { file ->
+            file.copy(lastModified = System.currentTimeMillis())
+        }
+        freshFiles.filterNot { it.isFolder }.forEach { file ->
+            historyMap[file.id] = UndoStack.initial(file.content)
+        }
+        val firstActive = freshFiles.firstOrNull { it.isOpen && !it.isFolder }?.id
+            ?: freshFiles.firstOrNull { !it.isFolder }?.id
+
+        _uiState.update { state ->
+            state.copy(
+                files = freshFiles,
+                activeFileId = firstActive,
+                canUndo = false,
+                canRedo = false,
+                cursorPosition = CursorPosition(),
+                searchMatches = emptyList(),
+                currentMatchIndex = -1,
+                isTemplatesOpen = false
+            )
+        }
+        scheduleAutoSave(immediate = true)
+    }
+
+    // --- Open With, Import & Eksport ---
+
+    fun openExternalUri(uri: Uri) {
+        viewModelScope.launch {
+            val result = withContext(Dispatchers.IO) {
+                repository.readExternalUri(uri)
+            }
+            result.onSuccess { payload ->
+                val detectedLang = StarterTemplates.detectLanguage(payload.name)
+                var targetId = "ext_${System.currentTimeMillis()}"
+
+                _uiState.update { state ->
+                    val existing = state.files.firstOrNull {
+                        !it.isFolder && (it.sourceUri == payload.sourceUri || it.name.equals(payload.name, ignoreCase = true))
+                    }
+
+                    val updatedFiles = if (existing != null) {
+                        targetId = existing.id
+                        state.files.map { f ->
+                            if (f.id == existing.id) {
+                                f.copy(
+                                    content = payload.content,
+                                    language = detectedLang,
+                                    isOpen = true,
+                                    isUnsaved = false,
+                                    sourceUri = payload.sourceUri,
+                                    lastModified = System.currentTimeMillis()
+                                )
+                            } else {
+                                f
+                            }
+                        }
+                    } else {
+                        state.files + FileItem(
+                            id = targetId,
+                            name = payload.name,
+                            path = "/${payload.name}",
+                            content = payload.content,
+                            language = detectedLang,
+                            isFolder = false,
+                            parentId = null,
+                            isOpen = true,
+                            isUnsaved = false,
+                            sourceUri = payload.sourceUri
+                        )
+                    }
+
+                    historyMap[targetId] = UndoStack.initial(payload.content)
+                    val notice = if (payload.truncated) {
+                        "${payload.name} dibuka (dipendekkan ke had selamat 10 MB)."
+                    } else {
+                        "Dibuka: ${payload.name}"
+                    }
+
+                    state.copy(
+                        files = updatedFiles,
+                        activeFileId = targetId,
+                        canUndo = false,
+                        canRedo = false,
+                        cursorPosition = CursorPosition(),
+                        statusNotice = notice
+                    )
+                }
+                scheduleAutoSave(immediate = true)
+            }.onFailure {
+                showStatusNotice("Gagal membuka fail luaran.")
+            }
+        }
+    }
+
+    fun importExternalUris(uris: List<Uri>) {
+        if (uris.isEmpty()) return
+        viewModelScope.launch {
+            val imported = withContext(Dispatchers.IO) {
+                uris.mapNotNull { uri ->
+                    repository.readExternalUri(uri).getOrNull()
+                }
+            }
+            if (imported.isEmpty()) {
+                showStatusNotice("Tiada fail dapat diimport.")
+                return@launch
+            }
+
+            val baseTime = System.currentTimeMillis()
+            val newItems = imported.mapIndexed { idx, payload ->
+                val id = "imp_${baseTime}_$idx"
+                historyMap[id] = UndoStack.initial(payload.content)
+                FileItem(
+                    id = id,
+                    name = payload.name,
+                    path = "/${payload.name}",
+                    content = payload.content,
+                    language = StarterTemplates.detectLanguage(payload.name),
+                    isFolder = false,
+                    parentId = null,
+                    isOpen = true,
+                    isUnsaved = false,
+                    sourceUri = payload.sourceUri
+                )
+            }
+
+            _uiState.update { state ->
+                state.copy(
+                    files = state.files + newItems,
+                    activeFileId = newItems.first().id,
+                    canUndo = false,
+                    canRedo = false,
+                    cursorPosition = CursorPosition(),
+                    isSidebarOpen = false,
+                    statusNotice = "${newItems.size} fail berjaya diimport."
+                )
+            }
+            scheduleAutoSave(immediate = true)
+        }
+    }
+
+    fun saveBackToOriginal(fileId: String) {
+        val target = _uiState.value.files.firstOrNull { it.id == fileId && !it.isFolder } ?: return
+        val uriString = target.sourceUri
+        if (uriString.isNullOrBlank()) {
+            showStatusNotice("Fail ini tiada pautan asal. Gunakan Eksport ke Download.")
+            return
+        }
+
+        viewModelScope.launch {
+            val result = withContext(Dispatchers.IO) {
+                repository.writeToExternalUri(uriString, target.content)
+            }
+            result.onSuccess {
+                _uiState.update { state ->
+                    state.copy(
+                        files = state.files.map { f ->
+                            if (f.id == fileId) f.copy(isUnsaved = false) else f
+                        },
+                        statusNotice = "Berjaya disimpan semula ke fail asal: ${target.name}"
+                    )
+                }
+                scheduleAutoSave(immediate = true)
+            }.onFailure {
+                showStatusNotice("Fail asal baca-sahaja. Gunakan Eksport ke Download untuk simpan salinan.")
+            }
+        }
+    }
+
+    fun exportProjectZip() {
+        val currentFiles = _uiState.value.files
+        viewModelScope.launch {
+            val result = withContext(Dispatchers.IO) {
+                ProjectExportManager.exportProjectZip(
+                    context = getApplication(),
+                    files = currentFiles,
+                    projectBaseName = "notemy-project"
+                )
+            }
+            result.onSuccess { info ->
+                showStatusNotice("ZIP disimpan: ${info.locationLabel}")
+            }.onFailure {
+                showStatusNotice("Gagal mengeksport projek ke ZIP.")
+            }
+        }
+    }
+
+    fun exportSingleFile(fileId: String) {
+        val target = _uiState.value.files.firstOrNull { it.id == fileId && !it.isFolder } ?: return
+        viewModelScope.launch {
+            val result = withContext(Dispatchers.IO) {
+                ProjectExportManager.exportSingleFile(getApplication(), target)
+            }
+            result.onSuccess { info ->
+                _uiState.update { state ->
+                    state.copy(
+                        files = state.files.map { f ->
+                            if (f.id == fileId) f.copy(isUnsaved = false) else f
+                        },
+                        statusNotice = "Disimpan ke ${info.locationLabel}"
+                    )
+                }
+                scheduleAutoSave(immediate = true)
+            }.onFailure {
+                showStatusNotice("Gagal mengeksport fail ${target.name}.")
+            }
+        }
+    }
+
+    // --- Suntingan Kod, Undo/Redo & Format ---
 
     fun onActiveContentChanged(newContent: String, cursorPosition: CursorPosition) {
         val state = _uiState.value
@@ -200,6 +581,7 @@ class EditorViewModel : ViewModel() {
                 currentMatchIndex = clampedMatchIdx
             )
         }
+        scheduleAutoSave()
     }
 
     fun updateCursorPosition(position: CursorPosition) {
@@ -272,6 +654,7 @@ class EditorViewModel : ViewModel() {
                 currentMatchIndex = if (matches.isNotEmpty()) 0 else -1
             )
         }
+        scheduleAutoSave()
     }
 
     // --- Kawalan Carian & Ganti ---
@@ -398,8 +781,6 @@ class EditorViewModel : ViewModel() {
             _uiState.update { it.copy(pendingSelectionOverride = null) }
         }
     }
-
-    // --- Status & Pemberitahuan sementara untuk modul Fasa 3 & 4 ---
 
     fun showStatusNotice(message: String) {
         _uiState.update { it.copy(statusNotice = message) }
