@@ -8,7 +8,7 @@ Platform      : Android Natif (Kotlin + Jetpack Compose + Material 3)
 JDK / Gradle  : Java 21 / Gradle 8.9 / AGP 8.7.2 / Kotlin 2.0.21
 SDK           : compileSdk 35 | targetSdk 35 | minSdk 26
 Bahasa UI     : Dwi-Bahasa (Bahasa Melayu Lalai & English)
-Dikemas kini  : 2026-12-24 (Fasa 4 - Lengkap)
+Dikemas kini  : 2026-12-24 (Kemas Kini Auto-Workflow CI)
 
 ------------------------------------------------------------
 0. PERATURAN TERAS SESI (DILARANG DIPADAM)
@@ -27,6 +27,10 @@ Dikemas kini  : 2026-12-24 (Fasa 4 - Lengkap)
 1. SPESIFIKASI & KESELAMATAN APLIKASI
 ------------------------------------------------------------
 - Penghijrahan Penuh: 100% Android Natif (Kotlin + Jetpack Compose + Material 3, R8 aktif).
+- Aliran Kerja CI (GitHub Actions):
+  * Berjalan automatik setiap kali push ke branch main (serta masih menyokong pencetus manual workflow_dispatch).
+  * Konfigurasi concurrency (cancel-in-progress: true) membatalkan binaan lama yang belum tamat sekiranya terdapat push berturut-turut.
+  * Tandatangan keystore selamat melalui env: (--ks-pass env: / --key-pass env:) dengan pembersihan trap EXIT dan janaan release notes Gemini API melalui header x-goog-api-key.
 - Perlindungan Data Sulit & Sensitif (Disahkan Fasa 1-4):
   * android:allowBackup="false", backup_rules.xml & data_extraction_rules.xml menyekat sandaran awan & pemindahan peranti bagi storan dalaman/pangkalan data/SharedPrefs.
   * android:usesCleartextTraffic="false" & network_security_config.xml mewajibkan HTTPS sahaja.
@@ -45,7 +49,7 @@ Dikemas kini  : 2026-12-24 (Fasa 4 - Lengkap)
 - Perlindungan Prestasi Fail Besar: Had automatik 100 KB mematikan pewarnaan sintaks sementara apabila membuka fail besar.
 
 ------------------------------------------------------------
-2. STRUKTUR DIREKTORI SEMASA (FASA 4 - LENGKAP)
+2. STRUKTUR DIREKTORI SEMASA (FASA 4 + AUTO-WORKFLOW CI)
 ------------------------------------------------------------
 NoteMy/
 ├── .github/
@@ -122,33 +126,23 @@ NoteMy/
 - FASA 1: Rangka projek Android Natif (Kotlin + Compose + Material 3, Java 21, Gradle 8.9, R8 aktif), pengukuhan keselamatan, 6 tema visual, model data, 3 templat permulaan, dwi-bahasa (BM/EN), pemulihan pek ikon asal, dan workflow CI GitHub Actions selamat.
 - FASA 2: Enjin Editor Kod Natif (SyntaxHighlighter + mod fail besar 100 KB, EditorController + UndoStack 30 langkah, HeaderBar, TabBar, EditorSearchBar, QuickKeysBar 26 simbol + Format, CodeEditorView + EditorGutter selaras Word Wrap + EditorStatusBar).
 - FASA 3: Storan ruang kerja atomik (WorkspaceRepository), FileExplorerDrawer penuh, pengendali Open With (simpan balik ke fail asal / eksport Download), eksport ZIP & fail tunggal (ProjectExportManager), TemplatesModal, dan LivePreviewModal WebView natif + konsol log bertapis + REPL JS.
-- FASA 4:
-  * Menjana AppPreferences.kt untuk simpanan kekal semua tetapan editor & bahasa dalam SharedPreferences peribadi.
-  * Menjana modul In-App Updater lengkap: UpdateModels.kt, UpdateManager.kt (semak GitHub Releases MuzRC/NoteMy + tapis hos HTTPS), ApkInstaller.kt (pengesahan kanonik & magic PK + auto-pasang bebas install freeze via Main Looper + semakan REQUEST_INSTALL_PACKAGES), dan ApkDownloadService.kt (ForegroundService dataSync + Partial WakeLock untuk muat turun berterusan semasa skrin padam).
-  * Menjana SettingsModal.kt penuh (6 tema visual, slider saiz fon 11-22, lebar tab 2/4 ruang, 4 togol editor termasuk Bar Kekunci Pantas, tukar bahasa BM/EN, seksyen Kemas Kini Aplikasi manual, dan tetapan semula projek dengan pengesahan).
-  * Mengemaskini AndroidManifest.xml (daftar ApkDownloadService exported=false), EditorViewModel.kt, dan MainActivity.kt (permintaan runtime POST_NOTIFICATIONS Android 13+, sambungan SettingsModal & BackHandler penuh).
+- FASA 4: Skrin Tetapan penuh (SettingsModal, AppPreferences) dan sistem Kemas Kini Manual Dalam Aplikasi (UpdateManager, ApkDownloadService ForegroundService + WakeLock skrin padam, ApkInstaller auto-pasang bebas install freeze).
+- AUTO-WORKFLOW CI: Mengemas kini .github/workflows/build-apk.yml supaya binaan Release APK berjalan secara automatik pada setiap push ke branch main (disertakan concurrency cancel-in-progress & make_latest: true sambil mengekalkan workflow_dispatch).
 
 [SEDANG DILAKSANAKAN]
-- Ekstrak ZIP Fasa 4 ke ~/NoteMy, push ke GitHub melalui Termux, dan jalankan binaan Release APK penuh di GitHub Actions.
+- Ekstrak ZIP kemas kini auto-workflow ke ~/NoteMy dan push ke GitHub melalui Termux (binaan Release APK akan tercetus secara automatik sebaik push selesai).
 
 [DALAM PERANCANGAN]
 - Ujian lapangan APK Release pada telefon Android 13 (editor, Open With fail .ts/.txt/.json, Live Preview + REPL, eksport ZIP ke Download/NoteMy, penukaran tema & bahasa, serta ujian kemas kini manual dalam aplikasi semasa skrin padam).
 
 ------------------------------------------------------------
-4. REKOD PERUBAHAN STRUKTUR FAIL (FASA 4)
+4. REKOD PERUBAHAN STRUKTUR FAIL (AUTO-WORKFLOW CI)
 ------------------------------------------------------------
-[DITAMBAH / DIJANA]
-- app/src/main/java/com/muzrc/notemy/data/AppPreferences.kt
-- app/src/main/java/com/muzrc/notemy/updater/UpdateModels.kt
-- app/src/main/java/com/muzrc/notemy/updater/UpdateManager.kt
-- app/src/main/java/com/muzrc/notemy/updater/ApkInstaller.kt
-- app/src/main/java/com/muzrc/notemy/updater/ApkDownloadService.kt
-- app/src/main/java/com/muzrc/notemy/ui/components/SettingsModal.kt
+[DITAMBAH]
+- Tiada
 
 [DIUBAH]
-- app/src/main/AndroidManifest.xml
-- app/src/main/java/com/muzrc/notemy/viewmodel/EditorViewModel.kt
-- app/src/main/java/com/muzrc/notemy/MainActivity.kt
+- .github/workflows/build-apk.yml
 - handoff.txt
 
 [DIPADAM]

@@ -1,7 +1,14 @@
-name: Build NoteMy Release APK
+name: Build NoteMy Release APK (Kotlin Native)
 
 on:
+  push:
+    branches:
+      - main
   workflow_dispatch:
+
+concurrency:
+  group: build-notemy-${{ github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: write
@@ -18,159 +25,126 @@ jobs:
         with:
           fetch-depth: 0
 
-      # 2. Kira Versi (cth: 125 -> 1.2.5) & Jana Release Notes
+      # 2. Kira Versi (cth: 125 -> 1.2.5) & Jana Release Notes (Gemini API jika ada, tanpa bocor kunci)
       - name: 2. Kira Versi & Sediakan Release Notes
         id: versioning
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         run: |
+          set -euo pipefail
           TOTAL_COMMITS=$(git rev-list --count HEAD)
-          
+
           if [ "$TOTAL_COMMITS" -ge 100 ]; then
             APP_VERSION=$(echo "$TOTAL_COMMITS" | sed 's/\(.\)\(.\)\(.*\)/\1.\2.\3/')
           else
             APP_VERSION="1.0.${TOTAL_COMMITS}"
           fi
-          
-          echo "APP_VERSION=$APP_VERSION" >> $GITHUB_ENV
-          echo "VERSION_CODE=$TOTAL_COMMITS" >> $GITHUB_ENV
+
+          echo "APP_VERSION=$APP_VERSION" >> "$GITHUB_ENV"
+          echo "VERSION_CODE=$TOTAL_COMMITS" >> "$GITHUB_ENV"
           echo "Versi APK Dijana: v$APP_VERSION (Build Code: $TOTAL_COMMITS)"
 
-          echo "### 📱 NoteMy Code Editor v${APP_VERSION}" > release_notes.md
-          echo "Binaan automatik untuk commit build #${TOTAL_COMMITS}." >> release_notes.md
-          echo "" >> release_notes.md
-          echo "#### ✨ Perubahan Terkini:" >> release_notes.md
-          git log -10 --pretty=format:"* %s (%h)" >> release_notes.md
-          echo "" >> release_notes.md
+          COMMIT_LOG=$(git log -10 --pretty=format:"* %s (%h)")
 
-      # 3. Setup Node.js 22 (Capacitor moden wajibkan Node >= 20/22)
-      - name: 3. Setup Node.js 22
-        uses: actions/setup-node@v4
-        with:
-          node-version: 22
+          GENERATED_NOTES=""
+          if [ -n "${GEMINI_API_KEY:-}" ]; then
+            PROMPT_TEXT="Ringkaskan nota keluaran (release notes) dalam Bahasa Melayu yang kemas dan profesional untuk aplikasi Android NoteMy v${APP_VERSION} berdasarkan senarai commit berikut (guna bullet point ringkas, jangan reka ciri tiada):"$'\n'"${COMMIT_LOG}"
+            PAYLOAD=$(python3 -c 'import json,sys; print(json.dumps({"contents":[{"parts":[{"text":sys.stdin.read()}]}]}))' <<< "$PROMPT_TEXT")
+            RESPONSE=$(curl -sS --max-time 25 \
+              -H "Content-Type: application/json" \
+              -H "x-goog-api-key: ${GEMINI_API_KEY}" \
+              -d "$PAYLOAD" \
+              "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent" || true)
+            GENERATED_NOTES=$(python3 -c 'import json,sys
+try:
+    data = json.loads(sys.stdin.read())
+    print(data["candidates"][0]["content"]["parts"][0]["text"].strip())
+except Exception:
+    pass' <<< "$RESPONSE")
+          fi
 
-      # 4. Setup Java JDK 21
-      - name: 4. Setup Java JDK 21
+          {
+            echo "### NoteMy Code Editor v${APP_VERSION}"
+            echo "Binaan natif Android (Kotlin + Jetpack Compose) untuk commit build #${TOTAL_COMMITS}."
+            echo ""
+            if [ -n "$GENERATED_NOTES" ]; then
+              echo "$GENERATED_NOTES"
+            else
+              echo "#### Perubahan Terkini:"
+              echo "$COMMIT_LOG"
+            fi
+          } > release_notes.md
+
+      # 3. Setup Java JDK 21
+      - name: 3. Setup Java JDK 21
         uses: actions/setup-java@v4
         with:
           distribution: 'zulu'
           java-version: '21'
 
-      # 5. Pasang dependensi projek
-      - name: 5. Pasang Dependensi Projek
+      # 4. Setup Gradle 8.9
+      - name: 4. Setup Gradle 8.9
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      # 5. Compile Release APK (R8 aktif, versi disuntik melalui Gradle property)
+      - name: 5. Compile Release APK
         run: |
-          npm install --legacy-peer-deps
+          gradle assembleRelease \
+            -PappVersionCode="${VERSION_CODE}" \
+            -PappVersionName="${APP_VERSION}" \
+            --no-daemon --stacktrace
 
-      # 6. Build Web Assets (Vite)
-      - name: 6. Build Web Assets (Vite)
-        run: npm run build
-
-      # 7. Sediakan Platform Android Capacitor (Pintar & Kebal Error)
-      - name: 7. Sediakan Platform Android Capacitor
+      # 6. Zipalign & Tandatangan APK (Rahsia melalui env + pembersihan automatik trap EXIT)
+      - name: 6. Zipalign & Sign APK
+        env:
+          KEYSTORE_B64: ${{ secrets.KEYSTORE_BASE64 }}
+          KS_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KS_STORE_PASS: ${{ secrets.STORE_PASSWORD }}
+          KS_KEY_PASS: ${{ secrets.KEY_PASSWORD }}
         run: |
-          # A. Jika folder android langsung belum ada:
-          if [ ! -d "android" ]; then
-            echo "Folder android belum wujud. Menjana projek penuh Capacitor..."
-            npx cap add android
-          
-          # B. Jika folder android wujud tapi tidak lengkap (cth: cuma ada manifest, tiada build.gradle):
-          elif [ ! -f "android/build.gradle" ] && [ ! -f "android/settings.gradle" ]; then
-            echo "Folder android dikesan tidak lengkap. Membuat backup fail kustom dan membina semula..."
-            mkdir -p /tmp/android_custom_backup
-            cp -r android/* /tmp/android_custom_backup/ 2>/dev/null || true
-            rm -rf android
-            npx cap add android
-            # Pulihkan semula fail kustom (termasuk AndroidManifest.xml untuk 'Open with')
-            cp -r /tmp/android_custom_backup/* android/ 2>/dev/null || true
-          
-          # C. Jika projek lengkap tapi gradlew sahaja yang tertinggal dalam git:
-          elif [ ! -f "android/gradlew" ]; then
-            echo "Projek android wujud tapi gradlew tiada. Menjana gradlew wrapper..."
-            cd android
-            gradle wrapper || true
-            cd ..
-          fi
+          set -euo pipefail
+          APK_DIR="app/build/outputs/apk/release"
+          KEYSTORE_FILE="$(mktemp)"
+          ALIGNED_APK="$APK_DIR/aligned.apk"
+          trap 'rm -f "$KEYSTORE_FILE" "$ALIGNED_APK"' EXIT
 
-          # Segerakkan aset web dan plugin ke dalam Android
-          npx cap sync android
+          printf '%s' "$KEYSTORE_B64" | base64 -d > "$KEYSTORE_FILE"
 
-      # 8. Suntik versi ke dalam android/app/build.gradle
-      - name: 8. Kemas Kini Versi dalam Gradle
-        run: |
-          GRADLE_FILE="android/app/build.gradle"
-          if [ -f "$GRADLE_FILE" ]; then
-            echo "Mengemas kini versi ke $APP_VERSION (code: $VERSION_CODE)..."
-            sed -i "s/versionCode [0-9]*/versionCode $VERSION_CODE/g" "$GRADLE_FILE"
-            sed -i "s/versionName \".*\"/versionName \"$APP_VERSION\"/g" "$GRADLE_FILE"
-          fi
+          BUILD_TOOLS=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1)
+          UNSIGNED_APK=$(find "$APK_DIR" -maxdepth 1 -name "*unsigned.apk" -o -name "*-release.apk" | head -n 1)
 
-      # 9. Salin pek ikon jika wujud
-      - name: 9. Salin Ikon Aplikasi Baharu
-        run: |
-          rm -rf android/app/src/main/res/mipmap-anydpi-v26
-          if [ -d "public/res" ]; then
-            echo "Menyalin ikon dari public/res/..."
-            cp -r public/res/* android/app/src/main/res/
-          elif [ -d "res" ]; then
-            echo "Menyalin ikon dari res/..."
-            cp -r res/* android/app/src/main/res/
-          fi
-
-      # 10. Beri kebenaran gradlew (dengan fallback)
-      - name: 10. Beri Kebenaran Gradlew
-        run: |
-          cd android
-          if [ ! -f "gradlew" ]; then
-            echo "Fail gradlew masih tiada, menjana wrapper kecemasan..."
-            gradle wrapper
-          fi
-          chmod +x gradlew
-
-      # 11. Compile Release APK
-      - name: 11. Compile Release APK
-        run: |
-          cd android
-          ./gradlew assembleRelease --no-daemon --stacktrace
-
-      # 12. Zipalign & Tandatangan APK
-      - name: 12. Zipalign & Sign APK
-        run: |
-          APK_DIR="android/app/build/outputs/apk/release"
-          
-          echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 -d > release.keystore
-
-          BUILD_TOOLS=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -n 1)
-          echo "Build-Tools Digunakan: $BUILD_TOOLS"
-
-          UNSIGNED_APK=$(find $APK_DIR -name "*unsigned.apk" -o -name "*-release.apk" | head -n 1)
-
-          $BUILD_TOOLS/zipalign -v -p 4 "$UNSIGNED_APK" "$APK_DIR/aligned.apk"
+          "$BUILD_TOOLS/zipalign" -v -p 4 "$UNSIGNED_APK" "$ALIGNED_APK"
 
           FINAL_APK_NAME="NoteMy-v${APP_VERSION}-signed.apk"
 
-          $BUILD_TOOLS/apksigner sign --ks release.keystore \
-            --ks-key-alias "${{ secrets.KEY_ALIAS }}" \
-            --ks-pass pass:"${{ secrets.KEYSTORE_PASSWORD || secrets.STORE_PASSWORD }}" \
-            --key-pass pass:"${{ secrets.KEY_PASSWORD }}" \
+          "$BUILD_TOOLS/apksigner" sign \
+            --ks "$KEYSTORE_FILE" \
+            --ks-key-alias "$KS_ALIAS" \
+            --ks-pass env:KS_STORE_PASS \
+            --key-pass env:KS_KEY_PASS \
             --out "$APK_DIR/$FINAL_APK_NAME" \
-            "$APK_DIR/aligned.apk"
+            "$ALIGNED_APK"
 
-          $BUILD_TOOLS/apksigner verify --verbose "$APK_DIR/$FINAL_APK_NAME"
+          "$BUILD_TOOLS/apksigner" verify --verbose "$APK_DIR/$FINAL_APK_NAME"
 
-          echo "SIGNED_APK_PATH=$APK_DIR/$FINAL_APK_NAME" >> $GITHUB_ENV
-          rm -f release.keystore "$APK_DIR/aligned.apk"
+          echo "SIGNED_APK_PATH=$APK_DIR/$FINAL_APK_NAME" >> "$GITHUB_ENV"
 
-      # 13. Muat Naik terus ke GitHub Releases
-      - name: 13. Cipta GitHub Release
+      # 7. Muat Naik terus ke GitHub Releases
+      - name: 7. Cipta GitHub Release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: "v${{ env.APP_VERSION }}"
           name: "NoteMy Release v${{ env.APP_VERSION }}"
           body_path: release_notes.md
           files: ${{ env.SIGNED_APK_PATH }}
+          make_latest: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-      # 14. Simpan ke Actions Artifacts
-      - name: 14. Simpan ke Artifacts
+      # 8. Simpan ke Actions Artifacts
+      - name: 8. Simpan ke Artifacts
         uses: actions/upload-artifact@v4
         with:
           name: NoteMy-v${{ env.APP_VERSION }}-APK
