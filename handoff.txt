@@ -1,0 +1,141 @@
+============================================================
+NOTEMY - PANDUAN HANDOFF PROJEK (MuzRC/NoteMy)
+============================================================
+Pencipta      : Musa Bin Sarudin (MuzRC)
+Repositori    : https://github.com/MuzRC/NoteMy
+Platform      : Web / Android (React + TypeScript + Vite + Capacitor)
+Pengurus Pakej: Bun (bun.lock) / npm (package.json)
+Bahasa UI     : Dwi-Bahasa / Bahasa Melayu & English (perlu disahkan)
+Dikemas kini  : 2026-12-24
+
+------------------------------------------------------------
+0. PERATURAN TERAS SESI (DILARANG DIPADAM)
+------------------------------------------------------------
+1. Jana kod penuh untuk fail yang perlu diperbaiki dan simpan ke dalam folder ZIP sekali dengan laluan fail yang tepat.
+2. Hanya beri pautan muat turun ZIP dalam chat dan jangan tunjuk kod dalam chat. Fail handoff teks (handoff.txt) juga perlu dikemaskini setiap kali fail ZIP dijana.
+3. Jangan jana kod tanpa arahan daripada pengguna.
+4. Beri arahan Git Bash / Termux git pull, rebase, dan git push supaya tiada ralat semasa push fail.
+5. Sentiasa semak fail yang diperlukan dan minta pengguna berikan fail jika tiada dengan memberikan arahan untuk menyalin fail ke folder semakan berasingan.
+6. Jika kerja jana fail terlalu panjang, sentiasa guna cara jana berfasa dan maklumkan kepada pengguna. Semasa kerja berfasa, jangan jana semula fail dari fasa sebelumnya kecuali jika ada fail yang perlu diubah.
+7. Sentiasa rekod senarai kerja yang sudah dilaksanakan, yang sedang dilaksanakan, dan yang dalam perancangan untuk dilaksanakan.
+8. Semak jika aplikasi mempunyai butang kemas kini manual (manual update) dalam aplikasi yang memuat turun kemas kini terus-menerus walaupun skrin dimatikan (screen off), memasang kemas kini secara automatik selepas muat turun selesai, dan mengelakkan aplikasi membeku (install freeze).
+9. Rekod struktur fail yang dijana, diubah, dipadam, atau ditambah.
+
+------------------------------------------------------------
+1. SPESIFIKASI & SENI BINA PROJEK
+------------------------------------------------------------
+Jenis Aplikasi : Editor Kod & Nota Mudah Alih (Mobile Code Editor)
+Teras Web      : React + TypeScript + Vite (src/App.tsx, src/main.tsx)
+Pembungkus App : Capacitor (capacitor.config.json -> android/)
+Ciri Utama     :
+- CodeEditor, EditorGutter, EditorSearchBar, TabBar, QuickKeysBar
+- FileExplorer, TemplatesModal, SettingsModal, LivePreviewModal
+- Tema Editor (src/themes/editorThemes.ts)
+- Eksport ZIP & Syntax Highlighter (src/utils/projectZip.ts, syntaxHighlighter.ts)
+
+Catatan Penting Struktur:
+- Terdapat dua fail AndroidManifest.xml:
+  1) android/app/src/main/AndroidManifest.xml (lokasi standard Capacitor/Android)
+  2) src/main/AndroidManifest.xml (perlu disahkan sama ada pendua atau rujukan asal)
+- Belum ada folder .github/workflows/ untuk binaan APK automatik.
+
+------------------------------------------------------------
+2. STRUKTUR DIREKTORI SEMASA
+------------------------------------------------------------
+.
+.aistudio
+.aistudio/artifacts
+.aistudio/artifacts/brain
+.aistudio/artifacts/brain/4b6d7206-5fbf-42e8-9664-ffa279c2a7dd
+.aistudio/artifacts/brain/4b6d7206-5fbf-42e8-9664-ffa279c2a7dd/implementation_plan.md
+.aistudio/artifacts/brain/4b6d7206-5fbf-42e8-9664-ffa279c2a7dd/implementation_plan.md.metadata.json
+.env.example
+handoff.txt
+android
+android/app
+android/app/src
+android/app/src/main
+android/app/src/main/AndroidManifest.xml
+bun.lock
+capacitor.config.json
+index.html
+metadata.json
+package.json
+public
+public/hh.html
+public/icon.png
+public/res
+public/res/mipmap-hdpi
+public/res/mipmap-hdpi/ic_launcher.png
+public/res/mipmap-hdpi/ic_launcher_foreground.png
+public/res/mipmap-hdpi/ic_launcher_round.png
+public/res/mipmap-mdpi
+public/res/mipmap-mdpi/ic_launcher.png
+public/res/mipmap-mdpi/ic_launcher_foreground.png
+public/res/mipmap-mdpi/ic_launcher_round.png
+public/res/mipmap-xhdpi
+public/res/mipmap-xhdpi/ic_launcher.png
+public/res/mipmap-xhdpi/ic_launcher_foreground.png
+public/res/mipmap-xhdpi/ic_launcher_round.png
+public/res/mipmap-xxhdpi
+public/res/mipmap-xxhdpi/ic_launcher.png
+public/res/mipmap-xxhdpi/ic_launcher_foreground.png
+public/res/mipmap-xxhdpi/ic_launcher_round.png
+public/res/mipmap-xxxhdpi
+public/res/mipmap-xxxhdpi/ic_launcher.png
+public/res/mipmap-xxxhdpi/ic_launcher_foreground.png
+public/res/mipmap-xxxhdpi/ic_launcher_round.png
+src
+src/App.tsx
+src/components
+src/components/CodeEditor.tsx
+src/components/EditorGutter.tsx
+src/components/EditorSearchBar.tsx
+src/components/FileExplorer.tsx
+src/components/Header.tsx
+src/components/LivePreviewModal.tsx
+src/components/QuickKeysBar.tsx
+src/components/SettingsModal.tsx
+src/components/TabBar.tsx
+src/components/TemplatesModal.tsx
+src/index.css
+src/main
+src/main.tsx
+src/main/AndroidManifest.xml
+src/themes
+src/themes/editorThemes.ts
+src/types
+src/types/editor.ts
+src/utils
+src/utils/projectZip.ts
+src/utils/starterFiles.ts
+src/utils/syntaxHighlighter.ts
+tsconfig.json
+vite.config.ts
+
+------------------------------------------------------------
+3. REKOD KERJA (SUDAH / SEDANG / PERANCANGAN)
+------------------------------------------------------------
+[SUDAH DILAKSANAKAN]
+- Clone repositori MuzRC/NoteMy ke mesin tempatan (/c/Projek/NoteMy).
+- Jana struktur fail awal projek dan sediakan fail handoff.txt mengikut templat standard.
+
+[SEDANG DILAKSANAKAN]
+- Semakan awal fail konfigurasi utama (package.json, capacitor.config.json, kedua-dua AndroidManifest.xml).
+
+[DALAM PERANCANGAN]
+- Sahkan fungsi dan keperluan dua fail AndroidManifest.xml (android/app/src/main/ vs src/main/).
+- Sediakan workflow GitHub Actions (.github/workflows/) untuk bina APK projek Capacitor secara automatik.
+- Semak dan kemas kini ciri kemas kini manual (manual update) dalam aplikasi (muat turun latar belakang skrin padam & pasang automatik tanpa membeku).
+
+------------------------------------------------------------
+4. REKOD PERUBAHAN STRUKTUR FAIL
+------------------------------------------------------------
+[DITAMBAH]
+- handoff.txt (menggantikan PANDUAN_HANDOFF_AI.txt)
+
+[DIUBAH]
+- Tiada
+
+[DIPADAM]
+- PANDUAN_HANDOFF_AI.txt (diganti dengan handoff.txt)
