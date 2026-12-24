@@ -1,0 +1,375 @@
+package com.muzrc.notemy
+
+import android.content.Intent
+import android.net.Uri
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.muzrc.notemy.editor.EditorController
+import com.muzrc.notemy.i18n.AppStrings
+import com.muzrc.notemy.i18n.StringsProvider
+import com.muzrc.notemy.ui.components.CodeEditorView
+import com.muzrc.notemy.ui.components.EditorSearchBar
+import com.muzrc.notemy.ui.components.EditorStatusBar
+import com.muzrc.notemy.ui.components.HeaderBar
+import com.muzrc.notemy.ui.components.QuickKeysBar
+import com.muzrc.notemy.ui.components.TabBar
+import com.muzrc.notemy.ui.theme.EditorThemes
+import com.muzrc.notemy.ui.theme.LocalNoteMyTheme
+import com.muzrc.notemy.ui.theme.NoteMyTheme
+import com.muzrc.notemy.viewmodel.EditorViewModel
+
+class MainActivity : ComponentActivity() {
+
+    private var pendingExternalUri by mutableStateOf<Uri?>(null)
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+
+        handleIncomingIntent(intent)
+
+        setContent {
+            val viewModel: EditorViewModel = viewModel()
+            val uiState by viewModel.uiState.collectAsState()
+            val activeTheme = remember(uiState.settings.themeId) {
+                EditorThemes.byId(uiState.settings.themeId)
+            }
+            val strings = remember(uiState.settings.language) {
+                StringsProvider.get(uiState.settings.language)
+            }
+
+            LaunchedEffect(activeTheme) {
+                val topBarArgb = activeTheme.appBarBg.toArgb()
+                val bottomBarArgb = activeTheme.bg.toArgb()
+                enableEdgeToEdge(
+                    statusBarStyle = if (activeTheme.isDark) {
+                        SystemBarStyle.dark(topBarArgb)
+                    } else {
+                        SystemBarStyle.light(topBarArgb, topBarArgb)
+                    },
+                    navigationBarStyle = if (activeTheme.isDark) {
+                        SystemBarStyle.dark(bottomBarArgb)
+                    } else {
+                        SystemBarStyle.light(bottomBarArgb, bottomBarArgb)
+                    }
+                )
+            }
+
+            NoteMyTheme(editorTheme = activeTheme) {
+                NoteMyWorkspaceScreen(
+                    viewModel = viewModel,
+                    strings = strings
+                )
+            }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleIncomingIntent(intent)
+    }
+
+    /**
+     * Tapis keselamatan URI luaran (Open With):
+     * Hanya benarkan skema content:// atau file:// yang tidak menunjuk ke direktori peribadi aplikasi.
+     */
+    private fun handleIncomingIntent(intent: Intent?) {
+        if (intent == null) return
+        val action = intent.action
+        if (action != Intent.ACTION_VIEW && action != Intent.ACTION_EDIT) return
+
+        val uri = intent.data ?: return
+        if (!isSafeExternalUri(uri)) return
+
+        pendingExternalUri = uri
+    }
+
+    private fun isSafeExternalUri(uri: Uri): Boolean {
+        val scheme = uri.scheme?.lowercase() ?: return false
+        if (scheme != "content" && scheme != "file") return false
+
+        if (scheme == "file") {
+            val path = uri.path ?: return false
+            val privateDir = applicationInfo.dataDir
+            if (path.startsWith(privateDir) || path.contains("..")) {
+                return false
+            }
+        }
+        return true
+    }
+}
+
+@Composable
+private fun NoteMyWorkspaceScreen(
+    viewModel: EditorViewModel,
+    strings: AppStrings
+) {
+    val uiState by viewModel.uiState.collectAsState()
+    val theme = LocalNoteMyTheme.current
+    val activeFile = uiState.activeFile
+    val snackbarHostState = remember { SnackbarHostState() }
+
+    var editorValue by remember(activeFile?.id) {
+        mutableStateOf(TextFieldValue(text = activeFile?.content.orEmpty()))
+    }
+
+    LaunchedEffect(activeFile?.id, activeFile?.content) {
+        val latest = activeFile?.content.orEmpty()
+        if (editorValue.text != latest) {
+            editorValue = viewModel.computeTextFieldValue(editorValue, latest)
+            viewModel.updateCursorPosition(EditorController.computeCursorPosition(editorValue))
+        }
+    }
+
+    LaunchedEffect(uiState.pendingSelectionOverride) {
+        val override = uiState.pendingSelectionOverride ?: return@LaunchedEffect
+        val maxLen = editorValue.text.length
+        val safeStart = override.start.coerceIn(0, maxLen)
+        val safeEnd = override.end.coerceIn(0, maxLen)
+        val updated = editorValue.copy(selection = TextRange(safeStart, safeEnd))
+        editorValue = updated
+        viewModel.updateCursorPosition(EditorController.computeCursorPosition(updated))
+        viewModel.consumeSelectionOverride()
+    }
+
+    LaunchedEffect(uiState.statusNotice) {
+        val msg = uiState.statusNotice ?: return@LaunchedEffect
+        snackbarHostState.showSnackbar(msg)
+        viewModel.clearStatusNotice()
+    }
+
+    BackHandler(enabled = uiState.isSearchOpen) {
+        viewModel.closeSearch()
+    }
+
+    Scaffold(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(theme.bg)
+            .safeDrawingPadding()
+            .imePadding(),
+        containerColor = theme.bg,
+        snackbarHost = { SnackbarHost(hostState = snackbarHostState) }
+    ) { innerPadding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding)
+        ) {
+            HeaderBar(
+                strings = strings,
+                isSidebarOpen = uiState.isSidebarOpen,
+                isSearchOpen = uiState.isSearchOpen,
+                activeFileName = activeFile?.name,
+                isUnsaved = activeFile?.isUnsaved == true,
+                onToggleSidebar = {
+                    viewModel.showStatusNotice("${strings.fileExplorer} akan diaktifkan pada Fasa 3.")
+                },
+                onToggleSearch = { viewModel.toggleSearch() },
+                onOpenTemplates = {
+                    viewModel.showStatusNotice("${strings.templates} akan diaktifkan pada Fasa 3.")
+                },
+                onExportZip = {
+                    viewModel.showStatusNotice("${strings.exportZip} akan diaktifkan pada Fasa 3.")
+                },
+                onOpenSettings = {
+                    viewModel.showStatusNotice("${strings.settings} & Kemas Kini Manual akan diaktifkan pada Fasa 4.")
+                },
+                onRunPreview = {
+                    viewModel.showStatusNotice("${strings.webPreview} WebView natif akan diaktifkan pada Fasa 3.")
+                }
+            )
+
+            TabBar(
+                files = uiState.files,
+                activeFileId = uiState.activeFileId,
+                strings = strings,
+                onSelectTab = { viewModel.selectTab(it) },
+                onCloseTab = { viewModel.closeTab(it) },
+                onCloseAll = { viewModel.closeAllTabs() }
+            )
+
+            if (uiState.isSearchOpen && activeFile != null) {
+                EditorSearchBar(
+                    strings = strings,
+                    searchQuery = uiState.searchQuery,
+                    replaceQuery = uiState.replaceQuery,
+                    matchCase = uiState.matchCase,
+                    matchCount = uiState.searchMatches.size,
+                    currentMatchIndex = uiState.currentMatchIndex,
+                    onSearchQueryChange = { viewModel.updateSearchQuery(it) },
+                    onReplaceQueryChange = { viewModel.updateReplaceQuery(it) },
+                    onToggleMatchCase = { viewModel.toggleMatchCase() },
+                    onPrevMatch = { viewModel.prevMatch() },
+                    onNextMatch = { viewModel.nextMatch() },
+                    onReplace = { viewModel.replaceCurrentMatch() },
+                    onReplaceAll = { viewModel.replaceAllMatches() },
+                    onClose = { viewModel.closeSearch() }
+                )
+            }
+
+            if (activeFile != null) {
+                CodeEditorView(
+                    file = activeFile,
+                    textFieldValue = editorValue,
+                    settings = uiState.settings,
+                    strings = strings,
+                    searchMatches = uiState.searchMatches,
+                    activeMatchIndex = uiState.currentMatchIndex,
+                    onValueChange = { incoming ->
+                        val processed = EditorController.applySmartTextChange(
+                            oldValue = editorValue,
+                            newValue = incoming,
+                            settings = uiState.settings
+                        )
+                        editorValue = processed
+                        val cursorPos = EditorController.computeCursorPosition(processed)
+                        viewModel.onActiveContentChanged(processed.text, cursorPos)
+                    },
+                    modifier = Modifier.weight(1f)
+                )
+            } else {
+                EmptyEditorPlaceholder(
+                    strings = strings,
+                    onOpenExplorer = {
+                        viewModel.showStatusNotice("${strings.fileExplorer} akan diaktifkan pada Fasa 3.")
+                    },
+                    onCreateMainJs = { viewModel.createQuickFile("main.js") },
+                    modifier = Modifier.weight(1f)
+                )
+            }
+
+            if (uiState.settings.quickKeysVisible && activeFile != null) {
+                QuickKeysBar(
+                    strings = strings,
+                    tabSize = uiState.settings.tabSize,
+                    canUndo = uiState.canUndo,
+                    canRedo = uiState.canRedo,
+                    onInsertText = { textToInsert, offset ->
+                        val updated = EditorController.insertQuickText(editorValue, textToInsert, offset)
+                        editorValue = updated
+                        val cursorPos = EditorController.computeCursorPosition(updated)
+                        viewModel.onActiveContentChanged(updated.text, cursorPos)
+                    },
+                    onUndo = { viewModel.undo() },
+                    onRedo = { viewModel.redo() },
+                    onFormat = { viewModel.formatActiveCode() }
+                )
+            }
+
+            EditorStatusBar(
+                strings = strings,
+                cursorPosition = uiState.cursorPosition,
+                language = activeFile?.language,
+                tabSize = uiState.settings.tabSize
+            )
+        }
+    }
+}
+
+@Composable
+private fun EmptyEditorPlaceholder(
+    strings: AppStrings,
+    onOpenExplorer: () -> Unit,
+    onCreateMainJs: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val theme = LocalNoteMyTheme.current
+
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .background(theme.editorBg)
+            .padding(24.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Text(
+                text = strings.noActiveFileTitle,
+                color = theme.textColor,
+                fontSize = 16.sp,
+                fontWeight = FontWeight.SemiBold
+            )
+            Text(
+                text = strings.noActiveFileDesc,
+                color = theme.tabText,
+                fontSize = 12.sp,
+                textAlign = TextAlign.Center
+            )
+            Spacer(modifier = Modifier.height(6.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Button(
+                    onClick = onOpenExplorer,
+                    shape = RoundedCornerShape(10.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = theme.accentColor,
+                        contentColor = Color(0xFF0B1120)
+                    )
+                ) {
+                    Text(
+                        text = strings.openFileExplorer,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+
+                OutlinedButton(
+                    onClick = onCreateMainJs,
+                    shape = RoundedCornerShape(10.dp)
+                ) {
+                    Text(
+                        text = strings.createMainJs,
+                        color = theme.textColor,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Medium
+                    )
+                }
+            }
+        }
+    }
+}

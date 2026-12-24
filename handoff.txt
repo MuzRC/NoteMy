@@ -3,139 +3,136 @@ NOTEMY - PANDUAN HANDOFF PROJEK (MuzRC/NoteMy)
 ============================================================
 Pencipta      : Musa Bin Sarudin (MuzRC)
 Repositori    : https://github.com/MuzRC/NoteMy
-Platform      : Web / Android (React + TypeScript + Vite + Capacitor)
-Pengurus Pakej: Bun (bun.lock) / npm (package.json)
-Bahasa UI     : Dwi-Bahasa / Bahasa Melayu & English (perlu disahkan)
-Dikemas kini  : 2026-12-24
+Package ID    : com.muzrc.notemy
+Platform      : Android Natif (Kotlin + Jetpack Compose + Material 3)
+JDK / Gradle  : Java 21 / Gradle 8.9 / AGP 8.7.2 / Kotlin 2.0.21
+SDK           : compileSdk 35 | targetSdk 35 | minSdk 26
+Bahasa UI     : Dwi-Bahasa (Bahasa Melayu Lalai & English)
+Dikemas kini  : 2026-12-24 (Fasa 2)
 
 ------------------------------------------------------------
 0. PERATURAN TERAS SESI (DILARANG DIPADAM)
 ------------------------------------------------------------
 1. Jana kod penuh untuk fail yang perlu diperbaiki dan simpan ke dalam folder ZIP sekali dengan laluan fail yang tepat.
-2. Hanya beri pautan muat turun ZIP dalam chat dan jangan tunjuk kod dalam chat. Fail handoff teks (handoff.txt) juga perlu dikemaskini setiap kali fail ZIP dijana.
+2. Hanya beri pautan muat turun ZIP dalam chat dan jangan tunjuk kod dalam chat. Fail handoff teks juga perlu dikemaskini setiap kali fail ZIP dijana.
 3. Jangan jana kod tanpa arahan daripada pengguna.
-4. Beri arahan Git Bash / Termux git pull, rebase, dan git push supaya tiada ralat semasa push fail.
-5. Sentiasa semak fail yang diperlukan dan minta pengguna berikan fail jika tiada dengan memberikan arahan untuk menyalin fail ke folder semakan berasingan.
+4. Beri arahan Termux git pull, rebase, dan git push supaya tiada ralat semasa push fail melalui Termux.
+5. Sentiasa semak fail yang diperlukan dan minta pengguna berikan fail jika tiada dengan memberikan arahan Termux untuk menyalin fail ke folder berasingan di dalam folder Download telefon (contohnya /sdcard/Download/semakan1/).
 6. Jika kerja jana fail terlalu panjang, sentiasa guna cara jana berfasa dan maklumkan kepada pengguna. Semasa kerja berfasa, jangan jana semula fail dari fasa sebelumnya kecuali jika ada fail yang perlu diubah.
 7. Sentiasa rekod senarai kerja yang sudah dilaksanakan, yang sedang dilaksanakan, dan yang dalam perancangan untuk dilaksanakan.
 8. Semak jika aplikasi mempunyai butang kemas kini manual (manual update) dalam aplikasi yang memuat turun kemas kini terus-menerus walaupun skrin dimatikan (screen off), memasang kemas kini secara automatik selepas muat turun selesai, dan mengelakkan aplikasi membeku (install freeze).
 9. Rekod struktur fail yang dijana, diubah, dipadam, atau ditambah.
 
 ------------------------------------------------------------
-1. SPESIFIKASI & SENI BINA PROJEK
+1. SPESIFIKASI & KESELAMATAN APLIKASI
 ------------------------------------------------------------
-Jenis Aplikasi : Editor Kod & Nota Mudah Alih (Mobile Code Editor)
-Teras Web      : React + TypeScript + Vite (src/App.tsx, src/main.tsx)
-Pembungkus App : Capacitor (capacitor.config.json -> android/)
-Ciri Utama     :
-- CodeEditor, EditorGutter, EditorSearchBar, TabBar, QuickKeysBar
-- FileExplorer, TemplatesModal, SettingsModal, LivePreviewModal
-- Tema Editor (src/themes/editorThemes.ts)
-- Eksport ZIP & Syntax Highlighter (src/utils/projectZip.ts, syntaxHighlighter.ts)
-
-Catatan Penting Struktur:
-- Terdapat dua fail AndroidManifest.xml:
-  1) android/app/src/main/AndroidManifest.xml (lokasi standard Capacitor/Android)
-  2) src/main/AndroidManifest.xml (perlu disahkan sama ada pendua atau rujukan asal)
-- Belum ada folder .github/workflows/ untuk binaan APK automatik.
+- Penghijrahan Penuh: Ditukar daripada React/TypeScript/Vite + Capacitor kepada Android Natif (Kotlin + Jetpack Compose + Material 3, R8 aktif).
+- Perlindungan Data Sulit & Sensitif (Disahkan Fasa 1 & 2):
+  * android:allowBackup="false", backup_rules.xml & data_extraction_rules.xml menyekat sandaran awan & pemindahan peranti bagi storan dalaman/pangkalan data/SharedPrefs.
+  * android:usesCleartextTraffic="false" & network_security_config.xml mewajibkan HTTPS sahaja.
+  * FileProvider dihadkan kepada subdirektori cache/updates/ & cache/exports/ sahaja.
+  * MainActivity menapis skema URI luaran (content:// & file:// sahaja) dan menolak laluan direktori peribadi aplikasi serta traversal "..".
+  * ProGuard/R8 membuang Log.v/d/i dalam binaan Release dan tiada pembalakan kandungan kod atau kata kunci carian pengguna.
+  * Tiada sebarang API key disuntik ke dalam APK. GEMINI_API_KEY digunakan hanya dalam CI GitHub Actions melalui header x-goog-api-key.
+  * Workflow build-apk.yml menggunakan env: bagi semua kata laluan keystore dan trap EXIT untuk pembersihan fail sementara.
+- Perlindungan Prestasi Fail Besar (Aktif Fasa 2):
+  * Had automatik 100 KB dalam SyntaxHighlighter mematikan pewarnaan sintaks sementara serta memaparkan sepanduk pemberitahuan apabila membuka fail besar supaya editor kekal lancar.
+- Ikon Pelancar: Pek ikon mipmap-* asal NoteMy berada dalam app/src/main/res/.
 
 ------------------------------------------------------------
-2. STRUKTUR DIREKTORI SEMASA
+2. STRUKTUR DIREKTORI SEMASA (FASA 2)
 ------------------------------------------------------------
-.
-.aistudio
-.aistudio/artifacts
-.aistudio/artifacts/brain
-.aistudio/artifacts/brain/4b6d7206-5fbf-42e8-9664-ffa279c2a7dd
-.aistudio/artifacts/brain/4b6d7206-5fbf-42e8-9664-ffa279c2a7dd/implementation_plan.md
-.aistudio/artifacts/brain/4b6d7206-5fbf-42e8-9664-ffa279c2a7dd/implementation_plan.md.metadata.json
-.env.example
-handoff.txt
-android
-android/app
-android/app/src
-android/app/src/main
-android/app/src/main/AndroidManifest.xml
-bun.lock
-capacitor.config.json
-index.html
-metadata.json
-package.json
-public
-public/hh.html
-public/icon.png
-public/res
-public/res/mipmap-hdpi
-public/res/mipmap-hdpi/ic_launcher.png
-public/res/mipmap-hdpi/ic_launcher_foreground.png
-public/res/mipmap-hdpi/ic_launcher_round.png
-public/res/mipmap-mdpi
-public/res/mipmap-mdpi/ic_launcher.png
-public/res/mipmap-mdpi/ic_launcher_foreground.png
-public/res/mipmap-mdpi/ic_launcher_round.png
-public/res/mipmap-xhdpi
-public/res/mipmap-xhdpi/ic_launcher.png
-public/res/mipmap-xhdpi/ic_launcher_foreground.png
-public/res/mipmap-xhdpi/ic_launcher_round.png
-public/res/mipmap-xxhdpi
-public/res/mipmap-xxhdpi/ic_launcher.png
-public/res/mipmap-xxhdpi/ic_launcher_foreground.png
-public/res/mipmap-xxhdpi/ic_launcher_round.png
-public/res/mipmap-xxxhdpi
-public/res/mipmap-xxxhdpi/ic_launcher.png
-public/res/mipmap-xxxhdpi/ic_launcher_foreground.png
-public/res/mipmap-xxxhdpi/ic_launcher_round.png
-src
-src/App.tsx
-src/components
-src/components/CodeEditor.tsx
-src/components/EditorGutter.tsx
-src/components/EditorSearchBar.tsx
-src/components/FileExplorer.tsx
-src/components/Header.tsx
-src/components/LivePreviewModal.tsx
-src/components/QuickKeysBar.tsx
-src/components/SettingsModal.tsx
-src/components/TabBar.tsx
-src/components/TemplatesModal.tsx
-src/index.css
-src/main
-src/main.tsx
-src/main/AndroidManifest.xml
-src/themes
-src/themes/editorThemes.ts
-src/types
-src/types/editor.ts
-src/utils
-src/utils/projectZip.ts
-src/utils/starterFiles.ts
-src/utils/syntaxHighlighter.ts
-tsconfig.json
-vite.config.ts
+NoteMy/
+├── .github/
+│   └── workflows/
+│       └── build-apk.yml
+├── .gitignore
+├── build.gradle.kts
+├── gradle.properties
+├── handoff.txt
+├── settings.gradle.kts
+├── gradle/
+│   └── wrapper/
+│       └── gradle-wrapper.properties
+└── app/
+    ├── build.gradle.kts
+    ├── proguard-rules.pro
+    └── src/main/
+        ├── AndroidManifest.xml
+        ├── java/com/muzrc/notemy/
+        │   ├── MainActivity.kt
+        │   ├── NoteMyApplication.kt
+        │   ├── data/
+        │   │   └── StarterTemplates.kt
+        │   ├── editor/
+        │   │   ├── EditorController.kt
+        │   │   └── SyntaxHighlighter.kt
+        │   ├── i18n/
+        │   │   └── AppStrings.kt
+        │   ├── model/
+        │   │   └── AppModels.kt
+        │   ├── ui/
+        │   │   ├── components/
+        │   │   │   ├── CodeEditorView.kt
+        │   │   │   ├── EditorSearchBar.kt
+        │   │   │   ├── HeaderBar.kt
+        │   │   │   ├── QuickKeysBar.kt
+        │   │   │   └── TabBar.kt
+        │   │   └── theme/
+        │   │       └── Theme.kt
+        │   └── viewmodel/
+        │       └── EditorViewModel.kt
+        └── res/
+            ├── mipmap-hdpi/
+            ├── mipmap-mdpi/
+            ├── mipmap-xhdpi/
+            ├── mipmap-xxhdpi/
+            ├── mipmap-xxxhdpi/
+            ├── values/
+            │   ├── strings.xml
+            │   └── themes.xml
+            └── xml/
+                ├── backup_rules.xml
+                ├── data_extraction_rules.xml
+                ├── file_paths.xml
+                └── network_security_config.xml
 
 ------------------------------------------------------------
 3. REKOD KERJA (SUDAH / SEDANG / PERANCANGAN)
 ------------------------------------------------------------
 [SUDAH DILAKSANAKAN]
-- Clone repositori MuzRC/NoteMy ke mesin tempatan (/c/Projek/NoteMy).
-- Jana struktur fail awal projek dan sediakan fail handoff.txt mengikut templat standard.
+- Semakan penuh repositori asal (semakan1, semakan2, semakan3) & pengesahan rahsia CI GitHub.
+- FASA 1: Rangka projek Android Natif (Kotlin + Compose + Material 3, Java 21, Gradle 8.9, R8 aktif), pengukuhan keselamatan, 6 tema visual, model data, 3 templat permulaan, dwi-bahasa (BM/EN), pemulihan pek ikon asal, dan workflow CI GitHub Actions selamat.
+- FASA 2:
+  * Menjana SyntaxHighlighter.kt & SyntaxHighlightTransformation (AnnotatedString natif untuk HTML/XML, CSS/SCSS, JSON, JS/TS/JSX/TSX, Kotlin/Java/Rust/C++, Python/Shell, YAML, Markdown + sorotan padanan carian + perlindungan mod fail besar automatik 100 KB).
+  * Menjana EditorController.kt & UndoStack (sejarah Undo/Redo 30 langkah bagi setiap fail, auto-inden Enter termasuk kembang blok { | }, auto-tutup & auto-padam pasangan kurungan/petik, pemformat kod automatik, dan enjin cari/ganti).
+  * Menjana EditorViewModel.kt untuk pengurusan tab, suntingan kod, sejarah undo/redo, carian/ganti, dan status kursor.
+  * Menjana komponen UI penuh: HeaderBar.kt, TabBar.kt, EditorSearchBar.kt, QuickKeysBar.kt (26 simbol pantas + Undo/Redo AutoMirrored + Format), dan CodeEditorView.kt (BasicTextField + EditorGutter selaras Word Wrap + EditorStatusBar).
+  * Mengemaskini MainActivity.kt untuk menghubungkan ruang kerja editor natif sepenuhnya termasuk kawalan BackHandler dan imePadding.
 
 [SEDANG DILAKSANAKAN]
-- Semakan awal fail konfigurasi utama (package.json, capacitor.config.json, kedua-dua AndroidManifest.xml).
+- Salin fail ZIP Fasa 2 ke ~/NoteMy dan push ke GitHub melalui Termux.
 
 [DALAM PERANCANGAN]
-- Sahkan fungsi dan keperluan dua fail AndroidManifest.xml (android/app/src/main/ vs src/main/).
-- Sediakan workflow GitHub Actions (.github/workflows/) untuk bina APK projek Capacitor secara automatik.
-- Semak dan kemas kini ciri kemas kini manual (manual update) dalam aplikasi (muat turun latar belakang skrin padam & pasang automatik tanpa membeku).
+- FASA 3: Storan ruang kerja tempatan (simpan automatik JSON dalaman), FileExplorer drawer (cipta fail automatik File 1.txt, cipta folder, tukar nama, dialog pengesahan padam, import fail), pengendali Open With penuh (baca content:// & file://, simpan balik ke fail asal / eksport ke Download), eksport ZIP & fail tunggal via MediaStore, TemplatesModal, dan LivePreviewModal (WebView natif + gabungan inline CSS/JS + penukar paparan + konsol log bertapis + REPL JS).
+- FASA 4: Skrin Tetapan penuh (AppPreferences simpanan kekal, pemilih 6 tema, saiz fon 11-22, lebar tab 2/4, togol Word Wrap/Nombor Baris/Auto-Tutup/Kekunci Pantas, tukar bahasa BM/EN, tetapan semula projek) dan sistem Kemas Kini Manual Dalam Aplikasi (UpdateManager semak GitHub Releases MuzRC/NoteMy, ApkDownloadService ForegroundService + WakeLock untuk muat turun semasa skrin padam, dan ApkInstaller auto-pasang satu-kali bebas install freeze).
 
 ------------------------------------------------------------
-4. REKOD PERUBAHAN STRUKTUR FAIL
+4. REKOD PERUBAHAN STRUKTUR FAIL (FASA 2)
 ------------------------------------------------------------
-[DITAMBAH]
-- handoff.txt (menggantikan PANDUAN_HANDOFF_AI.txt)
+[DITAMBAH / DIJANA]
+- app/src/main/java/com/muzrc/notemy/editor/SyntaxHighlighter.kt
+- app/src/main/java/com/muzrc/notemy/editor/EditorController.kt
+- app/src/main/java/com/muzrc/notemy/viewmodel/EditorViewModel.kt
+- app/src/main/java/com/muzrc/notemy/ui/components/HeaderBar.kt
+- app/src/main/java/com/muzrc/notemy/ui/components/TabBar.kt
+- app/src/main/java/com/muzrc/notemy/ui/components/EditorSearchBar.kt
+- app/src/main/java/com/muzrc/notemy/ui/components/QuickKeysBar.kt
+- app/src/main/java/com/muzrc/notemy/ui/components/CodeEditorView.kt
 
 [DIUBAH]
-- Tiada
+- app/src/main/java/com/muzrc/notemy/MainActivity.kt
+- handoff.txt
 
 [DIPADAM]
-- PANDUAN_HANDOFF_AI.txt (diganti dengan handoff.txt)
+- Tiada
