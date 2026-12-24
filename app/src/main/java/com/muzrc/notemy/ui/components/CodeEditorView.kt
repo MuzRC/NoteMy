@@ -245,7 +245,6 @@ fun CodeEditorView(
                         textStyle = editorTextStyle,
                         cursorBrush = SolidColor(theme.accentColor),
                         visualTransformation = transformation,
-                        softWrap = settings.wordWrap,
                         onTextLayout = { textLayoutResult = it },
                         keyboardOptions = KeyboardOptions(
                             capitalization = KeyboardCapitalization.None,

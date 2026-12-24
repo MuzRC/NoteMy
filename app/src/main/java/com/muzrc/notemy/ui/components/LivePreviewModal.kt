@@ -765,8 +765,9 @@ private fun buildBundledPreviewHtml(files: List<FileItem>): String {
     </script>
     """.trimIndent()
 
-    doc = if (doc.contains("<head>", ignoreCase = true)) {
-        Regex("<head>", RegexOption.IGNORE_CASE).replaceFirst(doc) { "<head>$bridgeScript" }
+    val headMatch = Regex("<head>", RegexOption.IGNORE_CASE).find(doc)
+    doc = if (headMatch != null) {
+        doc.replaceRange(headMatch.range, "${headMatch.value}$bridgeScript")
     } else {
         bridgeScript + doc
     }
@@ -780,10 +781,11 @@ private fun buildBundledPreviewHtml(files: List<FileItem>): String {
                 RegexOption.IGNORE_CASE
             )
             val styleTag = "<style>/* ${cssFile.name} */\n${cssFile.content}\n</style>"
+            val closeHeadMatch = Regex("</head>", RegexOption.IGNORE_CASE).find(doc)
             doc = if (linkRegex.containsMatchIn(doc)) {
                 linkRegex.replace(doc) { styleTag }
-            } else if (doc.contains("</head>", ignoreCase = true)) {
-                Regex("</head>", RegexOption.IGNORE_CASE).replaceFirst(doc) { "$styleTag</head>" }
+            } else if (closeHeadMatch != null) {
+                doc.replaceRange(closeHeadMatch.range, "$styleTag${closeHeadMatch.value}")
             } else {
                 "$styleTag\n$doc"
             }

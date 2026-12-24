@@ -8,7 +8,7 @@ Platform      : Android Natif (Kotlin + Jetpack Compose + Material 3)
 JDK / Gradle  : Java 21 / Gradle 8.9 / AGP 8.7.2 / Kotlin 2.0.21
 SDK           : compileSdk 35 | targetSdk 35 | minSdk 26
 Bahasa UI     : Dwi-Bahasa (Bahasa Melayu Lalai & English)
-Dikemas kini  : 2026-12-24 (Pembaikan Escape settings.gradle.kts)
+Dikemas kini  : 2026-12-24 (Pembaikan compileReleaseKotlin)
 
 ------------------------------------------------------------
 0. PERATURAN TERAS SESI (DILARANG DIPADAM)
@@ -51,7 +51,7 @@ Dikemas kini  : 2026-12-24 (Pembaikan Escape settings.gradle.kts)
 - Perlindungan Prestasi Fail Besar: Had automatik 100 KB mematikan pewarnaan sintaks sementara apabila membuka fail besar.
 
 ------------------------------------------------------------
-2. STRUKTUR DIREKTORI SEMASA (FASA 4 + PEMBAIKAN WORKFLOW & GRADLE)
+2. STRUKTUR DIREKTORI SEMASA (FASA 4 + PEMBAIKAN KOMPILASI)
 ------------------------------------------------------------
 NoteMy/
 ├── .github/
@@ -133,21 +133,25 @@ NoteMy/
 - FIX WORKFLOW YAML: Membaiki ralat sintaks YAML baris 59-68 dengan menukar penghurai JSON Gemini API kepada arahan Python satu baris berlekuk penuh di dalam blok run: |, menambah pengelompokan tanda kurung find APK, serta mengesahkan semua blok skrip menggunakan bash -n.
 - PEMULIHAN FAIL ASAS FASA 1: Melengkapkan fail asas Gradle, sumber XML, dan pek ikon mipmap-* ke dalam repositori menggunakan unzip -n supaya projek dikesan oleh Gradle 8.9.
 - FIX SETTINGS.GRADLE.KTS: Membaiki 2 ralat illegal escape pada baris 5 dan 6 dalam settings.gradle.kts dengan menggunakan escape garis condong berganda bagi regex kumpulan repositori Google.
+- FIX COMPILE RELEASE KOTLIN:
+  * CodeEditorView.kt: Buang parameter softWrap daripada overload BasicTextField(value = TextFieldValue, ...) (balut baris terus dikawal melalui susun atur Modifier horizontalScroll / fillMaxWidth) untuk menyelesaikan 6 ralat kompilasi.
+  * LivePreviewModal.kt: Gantikan dua panggilan Regex.replaceFirst ber-lambda (<head> & </head>) dengan Regex.find + String.replaceRange supaya serasi dengan Kotlin stdlib, mengekalkan huruf besar/kecil asal, dan selamat terhadap simbol '$' atau '\'.
 
 [SEDANG DILAKSANAKAN]
-- Ekstrak ZIP pembaikan settings.gradle.kts ke ~/NoteMy dan push ke GitHub melalui Termux untuk menyambung binaan Release APK automatik.
+- Ekstrak ZIP pembaikan compileReleaseKotlin ke ~/NoteMy dan push ke GitHub melalui Termux untuk menyambung binaan Release APK automatik.
 
 [DALAM PERANCANGAN]
-- Semakan hasil binaan penuh compileReleaseKotlin / assembleRelease serta ujian lapangan APK Release pada telefon Android 13 (editor, Open With fail .ts/.txt/.json, Live Preview + REPL, eksport ZIP ke Download/NoteMy, penukaran tema & bahasa, serta ujian kemas kini manual dalam aplikasi semasa skrin padam).
+- Semakan hasil binaan penuh R8, zipalign, tandatangan APK, dan penerbitan GitHub Release, diikuti ujian lapangan APK Release pada telefon Android 13 (editor, Open With fail .ts/.txt/.json, Live Preview + REPL, eksport ZIP ke Download/NoteMy, penukaran tema & bahasa, serta ujian kemas kini manual dalam aplikasi semasa skrin padam).
 
 ------------------------------------------------------------
-4. REKOD PERUBAHAN STRUKTUR FAIL (FIX SETTINGS.GRADLE.KTS)
+4. REKOD PERUBAHAN STRUKTUR FAIL (FIX COMPILE RELEASE KOTLIN)
 ------------------------------------------------------------
 [DITAMBAH]
 - Tiada
 
 [DIUBAH]
-- settings.gradle.kts
+- app/src/main/java/com/muzrc/notemy/ui/components/CodeEditorView.kt
+- app/src/main/java/com/muzrc/notemy/ui/components/LivePreviewModal.kt
 - handoff.txt
 
 [DIPADAM]
