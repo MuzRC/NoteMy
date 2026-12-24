@@ -103,7 +103,6 @@ fun SettingsModal(
             border = BorderStroke(1.dp, theme.borderColor)
         ) {
             Column(modifier = Modifier.fillMaxWidth()) {
-                // Header Modal
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -144,7 +143,6 @@ fun SettingsModal(
 
                 HorizontalDivider(thickness = 1.dp, color = theme.borderColor)
 
-                // Badan Modal (Boleh Skrol)
                 Column(
                     modifier = Modifier
                         .weight(1f, fill = false)
@@ -200,7 +198,7 @@ fun SettingsModal(
                         }
                     }
 
-                    // 2. Saiz Fon & Lekukan (Inden)
+                    // 2. Saiz Fon & Indent
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         SectionHeading(
                             icon = Icons.Rounded.TextFields,
@@ -523,7 +521,10 @@ fun SettingsModal(
 
                                 is UpdateUiState.ReadyToInstall -> {
                                     Text(
-                                        text = "NoteMy v${updateState.release.versionName} selesai dimuat turun.",
+                                        text = strings.downloadCompleteText.replace(
+                                            "{version}",
+                                            updateState.release.versionName
+                                        ),
                                         color = Color(0xFF34D399),
                                         fontSize = 12.sp,
                                         fontWeight = FontWeight.SemiBold
@@ -538,7 +539,7 @@ fun SettingsModal(
                                         modifier = Modifier.fillMaxWidth()
                                     ) {
                                         Text(
-                                            text = strings.downloadAndInstall,
+                                            text = strings.installNow,
                                             fontSize = 12.sp,
                                             fontWeight = FontWeight.Bold
                                         )
@@ -567,7 +568,7 @@ fun SettingsModal(
                         }
                     }
 
-                    // 6. Tetapan Semula Projek (Zon Bahaya)
+                    // 6. Reset Projek (Zon Bahaya)
                     Surface(
                         onClick = { showResetConfirm = true },
                         shape = RoundedCornerShape(12.dp),

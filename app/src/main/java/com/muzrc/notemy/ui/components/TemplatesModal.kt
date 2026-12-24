@@ -76,7 +76,6 @@ fun TemplatesModal(
             border = BorderStroke(1.dp, theme.borderColor)
         ) {
             Column(modifier = Modifier.fillMaxWidth()) {
-                // Header
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -117,7 +116,6 @@ fun TemplatesModal(
 
                 HorizontalDivider(thickness = 1.dp, color = theme.borderColor)
 
-                // Senarai Templat
                 LazyColumn(
                     modifier = Modifier
                         .weight(1f, fill = false)
@@ -214,7 +212,9 @@ fun TemplatesModal(
                                 }
 
                                 Text(
-                                    text = "${tpl.files.size} Fail: ${tpl.files.joinToString(", ") { it.name }}",
+                                    text = strings.templateFilesLabel
+                                        .replace("{count}", tpl.files.size.toString())
+                                        .replace("{files}", tpl.files.joinToString(", ") { it.name }),
                                     color = theme.gutterColor,
                                     fontSize = 11.sp,
                                     fontFamily = FontFamily.Monospace

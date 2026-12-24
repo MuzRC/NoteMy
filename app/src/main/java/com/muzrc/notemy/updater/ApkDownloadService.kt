@@ -14,6 +14,9 @@ import android.os.PowerManager
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import com.muzrc.notemy.MainActivity
+import com.muzrc.notemy.i18n.AppStrings
+import com.muzrc.notemy.i18n.StringsProvider
+import com.muzrc.notemy.model.AppLanguage
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -32,7 +35,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 /**
  * Servis latar belakang (ForegroundService + Partial WakeLock) untuk muat turun kemas kini APK.
  * - Muat turun terus berjalan lancar walaupun skrin dimatikan (screen off).
- * - Mengesahkan semula hos HTTPS pada setiap lencongan (redirect) untuk keselamatan.
+ * - Menyemak semula hos HTTPS pada setiap redirect untuk keselamatan.
  * - Menulis ke fail sementara terlebih dahulu sebelum dipindahkan ke fail APK sasaran.
  * - Selepas muat turun tamat, mencetuskan pemasangan automatik satu-kali tanpa membekukan aplikasi.
  */
@@ -55,6 +58,9 @@ class ApkDownloadService : Service() {
             return START_NOT_STICKY
         }
 
+        val langCode = intent?.getStringExtra(EXTRA_LANG)
+        val strings = StringsProvider.get(AppLanguage.fromCode(langCode))
+
         val url = intent?.getStringExtra(EXTRA_URL).orEmpty()
         val versionName = intent?.getStringExtra(EXTRA_VERSION).orEmpty()
         val tagName = intent?.getStringExtra(EXTRA_TAG).orEmpty()
@@ -63,7 +69,7 @@ class ApkDownloadService : Service() {
         val notes = intent?.getStringExtra(EXTRA_NOTES).orEmpty()
 
         if (url.isBlank() || !UpdateManager.isTrustedHttpsDownloadUrl(url)) {
-            _state.value = UpdateUiState.Error("URL muat turun tidak sah atau tidak dipercayai.")
+            _state.value = UpdateUiState.Error(strings.noticeDownloadUrlInvalid)
             stopSelf()
             return START_NOT_STICKY
         }
@@ -81,13 +87,13 @@ class ApkDownloadService : Service() {
             releaseNotes = notes
         )
 
-        ensureNotificationChannel()
-        startForegroundCompat(buildProgressNotification(release.versionName, 0, indeterminate = true))
+        ensureNotificationChannel(strings)
+        startForegroundCompat(buildProgressNotification(strings, release.versionName, 0, indeterminate = true))
         acquireWakeLock()
 
         downloadJob = serviceScope.launch {
             try {
-                performDownload(release)
+                performDownload(release, strings)
             } finally {
                 releaseWakeLock()
                 isRunning.set(false)
@@ -99,7 +105,7 @@ class ApkDownloadService : Service() {
         return START_NOT_STICKY
     }
 
-    private fun performDownload(release: ReleaseInfo) {
+    private fun performDownload(release: ReleaseInfo, strings: AppStrings) {
         val updatesDir = ApkInstaller.getUpdatesDir(applicationContext)
         ApkInstaller.cleanupOldApks(applicationContext)
 
@@ -149,6 +155,7 @@ class ApkDownloadService : Service() {
                             )
                             updateNotification(
                                 buildProgressNotification(
+                                    strings = strings,
                                     versionName = release.versionName,
                                     progress = pct,
                                     indeterminate = contentLength <= 0L
@@ -168,11 +175,10 @@ class ApkDownloadService : Service() {
 
             if (!ApkInstaller.isValidCachedApk(applicationContext, finalFile)) {
                 finalFile.delete()
-                _state.value = UpdateUiState.Error("Fail APK yang dimuat turun tidak sah atau rosak.")
+                _state.value = UpdateUiState.Error(strings.noticeDownloadInvalidApk)
                 return
             }
 
-            // Cuba pasang automatik satu-kali sebaik sahaja muat turun selesai
             val launchResult = ApkInstaller.launchInstall(
                 context = applicationContext,
                 apkFile = finalFile,
@@ -186,10 +192,10 @@ class ApkDownloadService : Service() {
                 autoInstallTriggered = autoLaunched
             )
 
-            postReadyToInstallNotification(release.versionName, finalFile)
+            postReadyToInstallNotification(strings, release.versionName, finalFile)
         } catch (_: Exception) {
             tempFile.delete()
-            _state.value = UpdateUiState.Error("Muat turun kemas kini gagal atau terputus.")
+            _state.value = UpdateUiState.Error(strings.noticeDownloadFailed)
         } finally {
             connection?.disconnect()
         }
@@ -199,7 +205,7 @@ class ApkDownloadService : Service() {
         var currentUrl = initialUrl
         repeat(MAX_REDIRECTS) {
             if (!UpdateManager.isTrustedHttpsDownloadUrl(currentUrl)) {
-                throw SecurityException("Hos muat turun tidak dibenarkan.")
+                throw SecurityException("Hos muat turun tak dibenarkan.")
             }
             val conn = (URL(currentUrl).openConnection() as HttpURLConnection).apply {
                 requestMethod = "GET"
@@ -212,7 +218,7 @@ class ApkDownloadService : Service() {
             if (code in 300..399) {
                 val location = conn.getHeaderField("Location").orEmpty()
                 conn.disconnect()
-                if (location.isBlank()) throw IllegalStateException("Lencongan kosong.")
+                if (location.isBlank()) throw IllegalStateException("Redirect kosong.")
                 currentUrl = URL(URL(currentUrl), location).toString()
             } else if (code in 200..299) {
                 return conn
@@ -221,7 +227,7 @@ class ApkDownloadService : Service() {
                 throw IllegalStateException("HTTP $code")
             }
         }
-        throw IllegalStateException("Terlalu banyak lencongan muat turun.")
+        throw IllegalStateException("Terlalu banyak redirect muat turun.")
     }
 
     private fun sanitizeApkFileName(rawName: String, versionName: String): String {
@@ -259,15 +265,15 @@ class ApkDownloadService : Service() {
         }
     }
 
-    private fun ensureNotificationChannel() {
+    private fun ensureNotificationChannel(strings: AppStrings) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
             val channel = NotificationChannel(
                 CHANNEL_ID,
-                "Kemas Kini NoteMy",
+                strings.notifChannelName,
                 NotificationManager.IMPORTANCE_LOW
             ).apply {
-                description = "Status muat turun dan pemasangan kemas kini aplikasi NoteMy."
+                description = strings.notifChannelDesc
                 setShowBadge(false)
             }
             nm.createNotificationChannel(channel)
@@ -275,6 +281,7 @@ class ApkDownloadService : Service() {
     }
 
     private fun buildProgressNotification(
+        strings: AppStrings,
         versionName: String,
         progress: Int,
         indeterminate: Boolean
@@ -299,19 +306,29 @@ class ApkDownloadService : Service() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
+        val contentText = if (indeterminate) {
+            strings.notifConnecting
+        } else {
+            strings.notifProgressText.replace("{percent}", progress.toString())
+        }
+
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.stat_sys_download)
-            .setContentTitle("Memuat turun NoteMy v$versionName")
-            .setContentText(if (indeterminate) "Menyambung..." else "$progress% • Berjalan walaupun skrin padam")
+            .setContentTitle(strings.notifDownloadingTitle.replace("{version}", versionName))
+            .setContentText(contentText)
             .setOnlyAlertOnce(true)
             .setOngoing(true)
             .setProgress(100, progress, indeterminate)
             .setContentIntent(contentPi)
-            .addAction(android.R.drawable.ic_menu_close_clear_cancel, "Batal", cancelPi)
+            .addAction(android.R.drawable.ic_menu_close_clear_cancel, strings.cancel, cancelPi)
             .build()
     }
 
-    private fun postReadyToInstallNotification(versionName: String, apkFile: File) {
+    private fun postReadyToInstallNotification(
+        strings: AppStrings,
+        versionName: String,
+        apkFile: File
+    ) {
         val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         val installIntent = ApkInstaller.buildInstallIntent(applicationContext, apkFile)
             ?: Intent(this, MainActivity::class.java)
@@ -324,8 +341,8 @@ class ApkDownloadService : Service() {
 
         val notif = NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.stat_sys_download_done)
-            .setContentTitle("NoteMy v$versionName sedia dipasang")
-            .setContentText("Ketik untuk memasang kemas kini sekarang.")
+            .setContentTitle(strings.notifReadyTitle.replace("{version}", versionName))
+            .setContentText(strings.notifReadyText)
             .setAutoCancel(true)
             .setContentIntent(installPi)
             .build()
@@ -370,7 +387,7 @@ class ApkDownloadService : Service() {
         private const val PROGRESS_NOTIFICATION_ID = 4101
         private const val READY_NOTIFICATION_ID = 4102
         private const val MAX_REDIRECTS = 5
-        private const val WAKELOCK_TIMEOUT_MS = 15L * 60L * 1000L // 15 minit maksimum
+        private const val WAKELOCK_TIMEOUT_MS = 15L * 60L * 1000L
 
         private const val ACTION_CANCEL = "com.muzrc.notemy.updater.ACTION_CANCEL"
         private const val EXTRA_URL = "extra_url"
@@ -379,12 +396,17 @@ class ApkDownloadService : Service() {
         private const val EXTRA_FILENAME = "extra_filename"
         private const val EXTRA_SIZE = "extra_size"
         private const val EXTRA_NOTES = "extra_notes"
+        private const val EXTRA_LANG = "extra_lang"
 
         private val isRunning = AtomicBoolean(false)
         private val _state = MutableStateFlow<UpdateUiState>(UpdateUiState.Idle)
         val state: StateFlow<UpdateUiState> = _state.asStateFlow()
 
-        fun startDownload(context: Context, release: ReleaseInfo) {
+        fun startDownload(
+            context: Context,
+            release: ReleaseInfo,
+            languageCode: String = AppLanguage.MS.code
+        ) {
             val intent = Intent(context, ApkDownloadService::class.java).apply {
                 putExtra(EXTRA_URL, release.apkDownloadUrl)
                 putExtra(EXTRA_VERSION, release.versionName)
@@ -392,6 +414,7 @@ class ApkDownloadService : Service() {
                 putExtra(EXTRA_FILENAME, release.apkFileName)
                 putExtra(EXTRA_SIZE, release.apkSizeBytes)
                 putExtra(EXTRA_NOTES, release.releaseNotes)
+                putExtra(EXTRA_LANG, languageCode)
             }
             ContextCompat.startForegroundService(context, intent)
         }

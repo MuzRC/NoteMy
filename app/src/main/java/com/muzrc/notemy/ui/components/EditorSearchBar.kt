@@ -140,7 +140,7 @@ fun EditorSearchBar(
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.KeyboardArrowUp,
-                        contentDescription = "Prev",
+                        contentDescription = strings.prevMatchDesc,
                         tint = if (matchCount > 0) theme.textColor else theme.tabText.copy(alpha = 0.35f),
                         modifier = Modifier.size(18.dp)
                     )
@@ -152,7 +152,7 @@ fun EditorSearchBar(
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.KeyboardArrowDown,
-                        contentDescription = "Next",
+                        contentDescription = strings.nextMatchDesc,
                         tint = if (matchCount > 0) theme.textColor else theme.tabText.copy(alpha = 0.35f),
                         modifier = Modifier.size(18.dp)
                     )

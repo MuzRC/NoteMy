@@ -13,6 +13,8 @@ import com.muzrc.notemy.data.StarterTemplates
 import com.muzrc.notemy.data.WorkspaceRepository
 import com.muzrc.notemy.editor.EditorController
 import com.muzrc.notemy.editor.UndoStack
+import com.muzrc.notemy.i18n.AppStrings
+import com.muzrc.notemy.i18n.StringsProvider
 import com.muzrc.notemy.model.CursorPosition
 import com.muzrc.notemy.model.EditorSettings
 import com.muzrc.notemy.model.FileItem
@@ -72,6 +74,9 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
 
     private val historyMap = mutableMapOf<String, UndoStack>()
     private var autoSaveJob: Job? = null
+
+    private fun currentStrings(): AppStrings =
+        StringsProvider.get(_uiState.value.settings.language)
 
     init {
         val saved = repository.loadWorkspace()
@@ -151,6 +156,7 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun resetProjectToDefault() {
+        val strings = currentStrings()
         historyMap.clear()
         val defaults = StarterTemplates.defaultFiles.map { it.copy(lastModified = System.currentTimeMillis()) }
         defaults.filterNot { it.isFolder }.forEach { f ->
@@ -168,7 +174,7 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
                 cursorPosition = CursorPosition(),
                 searchMatches = emptyList(),
                 currentMatchIndex = -1,
-                statusNotice = "Projek ditetapkan semula ke fail asal."
+                statusNotice = strings.noticeProjectReset
             )
         }
         scheduleAutoSave(immediate = true)
@@ -180,6 +186,7 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
         if (updateState.value is UpdateUiState.Checking || updateState.value is UpdateUiState.Downloading) {
             return
         }
+        val strings = currentStrings()
         ApkDownloadService.setState(UpdateUiState.Checking)
         viewModelScope.launch {
             val result = UpdateManager.checkLatestRelease()
@@ -191,14 +198,18 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
                 }
             }.onFailure {
                 ApkDownloadService.setState(
-                    UpdateUiState.Error("Gagal menyemak kemas kini. Pastikan sambungan internet aktif.")
+                    UpdateUiState.Error(strings.noticeUpdateCheckFailed)
                 )
             }
         }
     }
 
     fun startUpdateDownload(release: ReleaseInfo) {
-        ApkDownloadService.startDownload(getApplication(), release)
+        ApkDownloadService.startDownload(
+            context = getApplication(),
+            release = release,
+            languageCode = _uiState.value.settings.language.code
+        )
     }
 
     fun cancelUpdateDownload() {
@@ -206,6 +217,7 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun installDownloadedApk(apkFilePath: String) {
+        val strings = currentStrings()
         val status = ApkInstaller.launchInstall(
             context = getApplication(),
             apkFile = File(apkFilePath),
@@ -213,13 +225,13 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
         )
         when (status) {
             InstallLaunchStatus.PERMISSION_REQUIRED -> {
-                showStatusNotice("Sila benarkan pemasangan aplikasi daripada NoteMy, kemudian ketik semula butang pasang.")
+                showStatusNotice(strings.noticeInstallPermissionNeeded)
             }
             InstallLaunchStatus.INVALID_APK -> {
-                ApkDownloadService.setState(UpdateUiState.Error("Fail APK tidak ditemui atau rosak. Sila muat turun semula."))
+                ApkDownloadService.setState(UpdateUiState.Error(strings.noticeInvalidApk))
             }
             InstallLaunchStatus.FAILED -> {
-                showStatusNotice("Gagal membuka pemasang sistem Android.")
+                showStatusNotice(strings.noticeInstallerFailed)
             }
             InstallLaunchStatus.LAUNCHED -> Unit
         }
@@ -318,7 +330,7 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
         }
 
         val newId = "f_${System.currentTimeMillis()}"
-        val starterContent = "// Fail baharu: $finalName\n"
+        val starterContent = currentStrings().newFileComment.replace("{name}", finalName)
         val newFile = FileItem(
             id = newId,
             name = finalName,
@@ -454,6 +466,7 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
     // --- Open With, Import & Eksport ---
 
     fun openExternalUri(uri: Uri) {
+        val strings = currentStrings()
         viewModelScope.launch {
             val result = withContext(Dispatchers.IO) {
                 repository.readExternalUri(uri)
@@ -500,9 +513,9 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
 
                     historyMap[targetId] = UndoStack.initial(payload.content)
                     val notice = if (payload.truncated) {
-                        "${payload.name} dibuka (dipendekkan ke had selamat 10 MB)."
+                        strings.noticeExternalTruncated.replace("{name}", payload.name)
                     } else {
-                        "Dibuka: ${payload.name}"
+                        strings.noticeExternalOpened.replace("{name}", payload.name)
                     }
 
                     state.copy(
@@ -516,13 +529,14 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
                 }
                 scheduleAutoSave(immediate = true)
             }.onFailure {
-                showStatusNotice("Gagal membuka fail luaran.")
+                showStatusNotice(strings.noticeExternalOpenFailed)
             }
         }
     }
 
     fun importExternalUris(uris: List<Uri>) {
         if (uris.isEmpty()) return
+        val strings = currentStrings()
         viewModelScope.launch {
             val imported = withContext(Dispatchers.IO) {
                 uris.mapNotNull { uri ->
@@ -530,7 +544,7 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
                 }
             }
             if (imported.isEmpty()) {
-                showStatusNotice("Tiada fail dapat diimport.")
+                showStatusNotice(strings.noticeImportNone)
                 return@launch
             }
 
@@ -560,7 +574,7 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
                     canRedo = false,
                     cursorPosition = CursorPosition(),
                     isSidebarOpen = false,
-                    statusNotice = "${newItems.size} fail berjaya diimport."
+                    statusNotice = strings.noticeImportSuccess.replace("{count}", newItems.size.toString())
                 )
             }
             scheduleAutoSave(immediate = true)
@@ -568,10 +582,11 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun saveBackToOriginal(fileId: String) {
+        val strings = currentStrings()
         val target = _uiState.value.files.firstOrNull { it.id == fileId && !it.isFolder } ?: return
         val uriString = target.sourceUri
         if (uriString.isNullOrBlank()) {
-            showStatusNotice("Fail ini tiada pautan asal. Gunakan Eksport ke Download.")
+            showStatusNotice(strings.noticeNoSourceUri)
             return
         }
 
@@ -585,17 +600,18 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
                         files = state.files.map { f ->
                             if (f.id == fileId) f.copy(isUnsaved = false) else f
                         },
-                        statusNotice = "Berjaya disimpan semula ke fail asal: ${target.name}"
+                        statusNotice = strings.noticeSaveBackSuccess.replace("{name}", target.name)
                     )
                 }
                 scheduleAutoSave(immediate = true)
             }.onFailure {
-                showStatusNotice("Fail asal baca-sahaja. Gunakan Eksport ke Download untuk simpan salinan.")
+                showStatusNotice(strings.noticeSaveBackReadOnly)
             }
         }
     }
 
     fun exportProjectZip() {
+        val strings = currentStrings()
         val currentFiles = _uiState.value.files
         viewModelScope.launch {
             val result = withContext(Dispatchers.IO) {
@@ -606,14 +622,15 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
                 )
             }
             result.onSuccess { info ->
-                showStatusNotice("ZIP disimpan: ${info.locationLabel}")
+                showStatusNotice(strings.noticeZipSaved.replace("{path}", info.locationLabel))
             }.onFailure {
-                showStatusNotice("Gagal mengeksport projek ke ZIP.")
+                showStatusNotice(strings.noticeZipFailed)
             }
         }
     }
 
     fun exportSingleFile(fileId: String) {
+        val strings = currentStrings()
         val target = _uiState.value.files.firstOrNull { it.id == fileId && !it.isFolder } ?: return
         viewModelScope.launch {
             val result = withContext(Dispatchers.IO) {
@@ -625,12 +642,12 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
                         files = state.files.map { f ->
                             if (f.id == fileId) f.copy(isUnsaved = false) else f
                         },
-                        statusNotice = "Disimpan ke ${info.locationLabel}"
+                        statusNotice = strings.noticeFileSaved.replace("{path}", info.locationLabel)
                     )
                 }
                 scheduleAutoSave(immediate = true)
             }.onFailure {
-                showStatusNotice("Gagal mengeksport fail ${target.name}.")
+                showStatusNotice(strings.noticeFileSaveFailed.replace("{name}", target.name))
             }
         }
     }

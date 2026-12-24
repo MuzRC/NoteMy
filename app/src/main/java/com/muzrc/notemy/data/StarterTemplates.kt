@@ -51,7 +51,7 @@ object StarterTemplates {
 </head>
 <body>
   <div class="card">
-    <div class="badge">NoteMy Android Natif</div>
+    <div class="badge">NoteMy Android Native</div>
     <h1>Selamat Datang ke Editor NoteMy!</h1>
     <p>Ubah kod dalam editor dan tekan <strong>Jalankan</strong> untuk melihat hasil secara langsung.</p>
 

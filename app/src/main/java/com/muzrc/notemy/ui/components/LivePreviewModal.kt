@@ -143,8 +143,8 @@ fun LivePreviewModal(
         }
     }
 
-    val htmlDocument = remember(files, reloadNonce) {
-        buildBundledPreviewHtml(files)
+    val htmlDocument = remember(files, reloadNonce, strings.noHtmlTitle, strings.noHtmlDesc, strings.consoleLinePrefix) {
+        buildBundledPreviewHtml(files, strings)
     }
 
     val filteredLogs = consoleMessages.filter { msg ->
@@ -185,7 +185,6 @@ fun LivePreviewModal(
             border = BorderStroke(1.dp, theme.borderColor)
         ) {
             Column(modifier = Modifier.fillMaxSize()) {
-                // Bar Atas Modal Pratonton
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -194,7 +193,6 @@ fun LivePreviewModal(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    // Tab Pratonton / Konsol
                     Row(
                         modifier = Modifier
                             .clip(RoundedCornerShape(10.dp))
@@ -232,7 +230,6 @@ fun LivePreviewModal(
                         )
                     }
 
-                    // Kawalan Viewport + Refresh + Tutup
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(2.dp)
@@ -244,7 +241,7 @@ fun LivePreviewModal(
                             ) {
                                 Icon(
                                     imageVector = Icons.Rounded.Fullscreen,
-                                    contentDescription = "Responsive",
+                                    contentDescription = strings.responsiveDesc,
                                     modifier = Modifier.size(16.dp)
                                 )
                             }
@@ -254,7 +251,7 @@ fun LivePreviewModal(
                             ) {
                                 Icon(
                                     imageVector = Icons.Rounded.Tablet,
-                                    contentDescription = "Tablet",
+                                    contentDescription = strings.tabletDesc,
                                     modifier = Modifier.size(15.dp)
                                 )
                             }
@@ -264,7 +261,7 @@ fun LivePreviewModal(
                             ) {
                                 Icon(
                                     imageVector = Icons.Rounded.Smartphone,
-                                    contentDescription = "Mobile",
+                                    contentDescription = strings.mobileDesc,
                                     modifier = Modifier.size(15.dp)
                                 )
                             }
@@ -298,14 +295,12 @@ fun LivePreviewModal(
 
                 HorizontalDivider(thickness = 1.dp, color = theme.borderColor)
 
-                // Kandungan Modal: WebView dikekalkan hidup supaya REPL konsol kekal berhubung
                 Box(
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxWidth()
                         .background(Color(0xFF020617))
                 ) {
-                    // Lapisan 1: WebView Pratonton
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
@@ -341,7 +336,6 @@ fun LivePreviewModal(
                                         settings.javaScriptCanOpenWindowsAutomatically = false
                                         settings.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
 
-                                        // Sekat navigasi ke fail tempatan / content provider aplikasi
                                         webViewClient = object : WebViewClient() {
                                             override fun shouldOverrideUrlLoading(
                                                 view: WebView?,
@@ -384,14 +378,12 @@ fun LivePreviewModal(
                         }
                     }
 
-                    // Lapisan 2: Konsol Pembangun + REPL Interaktif (menutup paparan apabila tab Konsol aktif)
                     if (activeTab == PreviewTab.CONSOLE) {
                         Column(
                             modifier = Modifier
                                 .fillMaxSize()
                                 .background(Color(0xFF0D1117))
                         ) {
-                            // Bar penapis konsol
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -456,7 +448,6 @@ fun LivePreviewModal(
 
                             HorizontalDivider(thickness = 1.dp, color = Color(0xFF1E293B))
 
-                            // Senarai Log Konsol
                             if (filteredLogs.isEmpty()) {
                                 Box(
                                     modifier = Modifier
@@ -489,7 +480,6 @@ fun LivePreviewModal(
 
                             HorizontalDivider(thickness = 1.dp, color = Color(0xFF1E293B))
 
-                            // Bar Input REPL JavaScript
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -561,7 +551,7 @@ fun LivePreviewModal(
                                     Box(contentAlignment = Alignment.Center) {
                                         Icon(
                                             imageVector = Icons.AutoMirrored.Rounded.Send,
-                                            contentDescription = "Run JS",
+                                            contentDescription = strings.runJsDesc,
                                             tint = Color(0xFF0B1120),
                                             modifier = Modifier.size(15.dp)
                                         )
@@ -720,22 +710,38 @@ private fun ConsoleLogItemRow(msg: ConsoleMessage) {
     }
 }
 
-private fun buildBundledPreviewHtml(files: List<FileItem>): String {
+private fun escapeHtml(raw: String): String {
+    return raw
+        .replace("&", "&amp;")
+        .replace("<", "&lt;")
+        .replace(">", "&gt;")
+        .replace("\"", "&quot;")
+}
+
+private fun buildBundledPreviewHtml(
+    files: List<FileItem>,
+    strings: AppStrings
+): String {
     val htmlFile = files.firstOrNull { !it.isFolder && it.name.equals("index.html", ignoreCase = true) }
         ?: files.firstOrNull { !it.isFolder && it.language.equals("html", ignoreCase = true) }
 
     if (htmlFile == null) {
+        val safeTitle = escapeHtml(strings.noHtmlTitle)
+        val safeDesc = escapeHtml(strings.noHtmlDesc)
+            .replace("index.html", "<code>index.html</code>")
         return """<!DOCTYPE html><html><body style="font-family:sans-serif;padding:24px;background:#0f172a;color:#94a3b8;text-align:center;">
-          <h3 style="color:#f8fafc;">Tiada fail HTML ditemui</h3>
-          <p>Sila cipta fail <code>index.html</code> untuk menjalankan pratonton web.</p>
+          <h3 style="color:#f8fafc;">$safeTitle</h3>
+          <p>$safeDesc</p>
         </body></html>"""
     }
 
     var doc = htmlFile.content
+    val linePrefixJs = JSONObject.quote(" [" + strings.consoleLinePrefix + " ")
 
     val bridgeScript = """
     <script>
       (function() {
+        var linePrefix = $linePrefixJs;
         function fmt(arg) {
           if (typeof arg === 'object' && arg !== null) {
             try { return JSON.stringify(arg, null, 2); } catch(e) { return String(arg); }
@@ -755,7 +761,7 @@ private fun buildBundledPreviewHtml(files: List<FileItem>): String {
         console.warn = function() { oWarn.apply(console, arguments); emit('warn', arguments); };
         console.error = function() { oErr.apply(console, arguments); emit('error', arguments); };
         window.onerror = function(msg, url, line) {
-          emit('error', [msg + (line ? ' [Baris ' + line + ']' : '')]);
+          emit('error', [msg + (line ? linePrefix + line + ']' : '')]);
         };
         window.addEventListener('unhandledrejection', function(e) {
           var reason = e && e.reason ? (e.reason.message || e.reason) : 'Unknown';
@@ -772,7 +778,6 @@ private fun buildBundledPreviewHtml(files: List<FileItem>): String {
         bridgeScript + doc
     }
 
-    // Selit fail CSS setempat secara inline (guna lambda untuk elak ralat simbol '$')
     files.filter { !it.isFolder && it.language.equals("css", ignoreCase = true) }
         .forEach { cssFile ->
             val escapedName = Regex.escape(cssFile.name)
@@ -791,7 +796,6 @@ private fun buildBundledPreviewHtml(files: List<FileItem>): String {
             }
         }
 
-    // Selit fail JS setempat secara inline
     files.filter {
         !it.isFolder && (it.language.equals("javascript", ignoreCase = true) || it.name.endsWith(".js", ignoreCase = true))
     }.forEach { jsFile ->

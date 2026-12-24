@@ -5,7 +5,6 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -109,7 +108,6 @@ fun FileExplorerDrawer(
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
-        // Lapisan tirai gelap latar belakang
         AnimatedVisibility(
             visible = isOpen,
             enter = fadeIn(),
@@ -127,7 +125,6 @@ fun FileExplorerDrawer(
             )
         }
 
-        // Panel sisi penjelajah fail
         AnimatedVisibility(
             visible = isOpen,
             enter = slideInHorizontally(initialOffsetX = { -it }),
@@ -144,7 +141,6 @@ fun FileExplorerDrawer(
                         .fillMaxHeight()
                         .background(theme.sidebarBg)
                 ) {
-                    // Header Penjelajah Fail
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -223,7 +219,6 @@ fun FileExplorerDrawer(
 
                     HorizontalDivider(thickness = 1.dp, color = theme.borderColor)
 
-                    // Bar input cipta folder baharu inline
                     if (isCreatingFolder) {
                         Row(
                             modifier = Modifier
@@ -252,7 +247,7 @@ fun FileExplorerDrawer(
                             ) {
                                 if (newFolderName.isEmpty()) {
                                     Text(
-                                        text = "nama-folder",
+                                        text = strings.folderNamePlaceholder,
                                         color = theme.tabText.copy(alpha = 0.65f),
                                         fontSize = 12.sp,
                                         fontFamily = FontFamily.Monospace
@@ -301,7 +296,6 @@ fun FileExplorerDrawer(
                         HorizontalDivider(thickness = 1.dp, color = theme.borderColor)
                     }
 
-                    // Senarai fail & folder
                     LazyColumn(
                         modifier = Modifier
                             .weight(1f)
@@ -385,7 +379,7 @@ fun FileExplorerDrawer(
                                     }
                                     if (!file.sourceUri.isNullOrBlank()) {
                                         Text(
-                                            text = "Open With",
+                                            text = strings.openWithBadge,
                                             color = theme.accentColor.copy(alpha = 0.8f),
                                             fontSize = 9.sp,
                                             fontFamily = FontFamily.Monospace
@@ -393,7 +387,6 @@ fun FileExplorerDrawer(
                                     }
                                 }
 
-                                // Butang tindakan item
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     if (!file.isFolder && !file.sourceUri.isNullOrBlank()) {
                                         ExplorerMiniAction(
@@ -452,7 +445,6 @@ fun FileExplorerDrawer(
 
                     HorizontalDivider(thickness = 1.dp, color = theme.borderColor)
 
-                    // Kaki Penjelajah Fail
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -462,7 +454,7 @@ fun FileExplorerDrawer(
                     ) {
                         val fileCount = files.count { !it.isFolder }
                         Text(
-                            text = "$fileCount Fail",
+                            text = strings.fileCountLabel.replace("{count}", fileCount.toString()),
                             color = theme.gutterColor,
                             fontSize = 11.sp
                         )
@@ -480,7 +472,6 @@ fun FileExplorerDrawer(
         }
     }
 
-    // Dialog Tukar Nama Fail / Folder
     fileToRename?.let { target ->
         AlertDialog(
             onDismissRequest = { fileToRename = null },
@@ -532,7 +523,6 @@ fun FileExplorerDrawer(
         )
     }
 
-    // Dialog Pengesahan Padam
     fileToDelete?.let { target ->
         AlertDialog(
             onDismissRequest = { fileToDelete = null },
@@ -646,7 +636,6 @@ private fun buildExplorerTree(
     val visited = mutableSetOf<String>()
     appendChildren(null, 0, visited)
 
-    // Fail yatim (jika parentId tidak wujud) tetap dipaparkan di peringkat root
     files.filter { it.id !in visited && (it.parentId == null || it.parentId !in validIds) }
         .forEach { orphan ->
             if (visited.add(orphan.id)) {

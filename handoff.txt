@@ -7,8 +7,8 @@ Package ID    : com.muzrc.notemy
 Platform      : Android Natif (Kotlin + Jetpack Compose + Material 3)
 JDK / Gradle  : Java 21 / Gradle 8.9 / AGP 8.7.2 / Kotlin 2.0.21
 SDK           : compileSdk 35 | targetSdk 35 | minSdk 26
-Bahasa UI     : Dwi-Bahasa (Bahasa Melayu Lalai & English)
-Dikemas kini  : 2026-12-24 (Pembaikan compileReleaseKotlin)
+Bahasa UI     : Dwi-Bahasa (Bahasa Melayu Malaysia Moden & English)
+Dikemas kini  : 2026-12-24 (Kemaskini Bahasa UI & Lokalisasi Penuh)
 
 ------------------------------------------------------------
 0. PERATURAN TERAS SESI (DILARANG DIPADAM)
@@ -27,31 +27,33 @@ Dikemas kini  : 2026-12-24 (Pembaikan compileReleaseKotlin)
 1. SPESIFIKASI & KESELAMATAN APLIKASI
 ------------------------------------------------------------
 - Penghijrahan Penuh: 100% Android Natif (Kotlin + Jetpack Compose + Material 3, R8 aktif).
-- Aliran Kerja CI (GitHub Actions):
-  * Berjalan automatik setiap kali push ke branch main (serta masih menyokong pencetus manual workflow_dispatch).
-  * Konfigurasi concurrency (cancel-in-progress: true) membatalkan binaan lama yang belum tamat sekiranya terdapat push berturut-turut.
-  * Sintaks YAML & skrip shell (bash -n) disahkan sah tanpa baris lekukan terkeluar blok run: |.
-  * Konfigurasi Kotlin DSL settings.gradle.kts menggunakan escape garis condong berganda pada regex kumpulan repositori Google (baris 5 & 6).
+- Aliran Kerja CI (GitHub Actions - tidak diubah dalam kemaskini UI ini):
+  * Berjalan automatik setiap kali push ke branch main (+ sokongan workflow_dispatch).
+  * Konfigurasi concurrency (cancel-in-progress: true) & make_latest: true.
   * Tandatangan keystore selamat melalui env: (--ks-pass env: / --key-pass env:) dengan pembersihan trap EXIT dan janaan release notes Gemini API melalui header x-goog-api-key.
+- Bahasa UI (Dwi-Bahasa Penuh - BM Malaysia Moden & English):
+  * Pilihan 1: BM Malaysia moden & santai, kekalkan istilah dev biasa (default, read-only, Undo/Redo, Space, Indent, Tab, installer, redirect, Open With).
+  * Semua mesej Snackbar, ralat, dialog, label template, placeholder folder, paparan WebView tanpa HTML, serta notifikasi muat turun kemas kini telah dipindahkan ke AppStrings.kt (menggunakan placeholder selamat {version}/{count}/{name}/{path}).
+  * Bug label butang ReadyToInstall dalam SettingsModal.kt dibaiki kepada "Pasang Sekarang" / "Install Now".
 - Perlindungan Data Sulit & Sensitif (Disahkan Fasa 1-4):
-  * android:allowBackup="false", backup_rules.xml & data_extraction_rules.xml menyekat sandaran awan & pemindahan peranti bagi storan dalaman/pangkalan data/SharedPrefs.
+  * android:allowBackup="false", backup_rules.xml & data_extraction_rules.xml menyekat sandaran awan & pemindahan peranti.
   * android:usesCleartextTraffic="false" & network_security_config.xml mewajibkan HTTPS sahaja.
   * FileProvider dihadkan kepada subdirektori cache/updates/ & cache/exports/ sahaja.
   * ApkDownloadService ditetapkan android:exported="false" dengan foregroundServiceType="dataSync".
-  * UpdateManager & ApkDownloadService mengesahkan hos HTTPS dipercayai (github.com & *.githubusercontent.com) pada permintaan awal dan setiap lencongan (redirect).
+  * UpdateManager & ApkDownloadService mengesahkan hos HTTPS dipercayai (github.com & *.githubusercontent.com) pada permintaan awal dan setiap redirect.
   * ApkInstaller mengesahkan laluan kanonik dalam cache/updates/ serta kepala magic ZIP/APK (0x50 0x4B) sebelum melancarkan pemasang sistem.
   * WorkspaceRepository & MainActivity menapis URI luaran (content:// & file:// sahaja, semakan canonicalPath & had 10 MB).
   * ProjectExportManager mensanitasi nama entri ZIP (anti-Zip-Slip).
   * LivePreviewModal WebView dikunci ketat (allowFileAccess=false, allowContentAccess=false, databaseEnabled=false, WebContentsDebuggingEnabled=false, MIXED_CONTENT_NEVER_ALLOW).
   * Tiada pembalakan kandungan kod atau suntikan API key dalam APK. GEMINI_API_KEY hanya dalam CI GitHub Actions.
-- Kemas Kini Manual Dalam Aplikasi (DISAHKAN FASA 4):
+- Kemas Kini Manual Dalam Aplikasi (DISAHKAN FASA 4 + LOKALISASI UI):
   * Butang "Semak Kemas Kini" dalam SettingsModal menyemak keluaran GitHub MuzRC/NoteMy.
-  * Muat turun latar belakang melalui ApkDownloadService (ForegroundService + Partial WakeLock 15 minit maks) terus berjalan lancar walaupun skrin dimatikan.
-  * Pemasangan automatik satu-kali melalui ApkInstaller (Main Looper Handler + FileProvider) sebaik selesai muat turun tanpa membekukan UI, berserta notifikasi siap dipasang dan semakan kebenaran REQUEST_INSTALL_PACKAGES.
+  * Muat turun latar belakang melalui ApkDownloadService (ForegroundService + Partial WakeLock 15 minit maks) terus berjalan walaupun skrin padam.
+  * Pemasangan automatik satu-kali melalui ApkInstaller (Main Looper Handler + FileProvider) sebaik selesai muat turun tanpa membekukan UI, berserta notifikasi siap dipasang mengikut bahasa pilihan UI (BM/EN) dan semakan kebenaran REQUEST_INSTALL_PACKAGES.
 - Perlindungan Prestasi Fail Besar: Had automatik 100 KB mematikan pewarnaan sintaks sementara apabila membuka fail besar.
 
 ------------------------------------------------------------
-2. STRUKTUR DIREKTORI SEMASA (FASA 4 + PEMBAIKAN KOMPILASI)
+2. STRUKTUR DIREKTORI SEMASA
 ------------------------------------------------------------
 NoteMy/
 ├── .github/
@@ -125,33 +127,40 @@ NoteMy/
 ------------------------------------------------------------
 [SUDAH DILAKSANAKAN]
 - Semakan penuh repositori asal (semakan1, semakan2, semakan3) & pengesahan rahsia CI GitHub.
-- FASA 1: Rangka projek Android Natif (Kotlin + Compose + Material 3, Java 21, Gradle 8.9, R8 aktif), pengukuhan keselamatan, 6 tema visual, model data, 3 templat permulaan, dwi-bahasa (BM/EN), pemulihan pek ikon asal, dan workflow CI GitHub Actions selamat.
-- FASA 2: Enjin Editor Kod Natif (SyntaxHighlighter + mod fail besar 100 KB, EditorController + UndoStack 30 langkah, HeaderBar, TabBar, EditorSearchBar, QuickKeysBar 26 simbol + Format, CodeEditorView + EditorGutter selaras Word Wrap + EditorStatusBar).
-- FASA 3: Storan ruang kerja atomik (WorkspaceRepository), FileExplorerDrawer penuh, pengendali Open With (simpan balik ke fail asal / eksport Download), eksport ZIP & fail tunggal (ProjectExportManager), TemplatesModal, dan LivePreviewModal WebView natif + konsol log bertapis + REPL JS.
-- FASA 4: Skrin Tetapan penuh (SettingsModal, AppPreferences) dan sistem Kemas Kini Manual Dalam Aplikasi (UpdateManager, ApkDownloadService ForegroundService + WakeLock skrin padam, ApkInstaller auto-pasang bebas install freeze).
-- AUTO-WORKFLOW CI: Mengemas kini .github/workflows/build-apk.yml supaya binaan Release APK berjalan secara automatik pada setiap push ke branch main (disertakan concurrency cancel-in-progress & make_latest: true).
-- FIX WORKFLOW YAML: Membaiki ralat sintaks YAML baris 59-68 dengan menukar penghurai JSON Gemini API kepada arahan Python satu baris berlekuk penuh di dalam blok run: |, menambah pengelompokan tanda kurung find APK, serta mengesahkan semua blok skrip menggunakan bash -n.
-- PEMULIHAN FAIL ASAS FASA 1: Melengkapkan fail asas Gradle, sumber XML, dan pek ikon mipmap-* ke dalam repositori menggunakan unzip -n supaya projek dikesan oleh Gradle 8.9.
-- FIX SETTINGS.GRADLE.KTS: Membaiki 2 ralat illegal escape pada baris 5 dan 6 dalam settings.gradle.kts dengan menggunakan escape garis condong berganda bagi regex kumpulan repositori Google.
-- FIX COMPILE RELEASE KOTLIN:
-  * CodeEditorView.kt: Buang parameter softWrap daripada overload BasicTextField(value = TextFieldValue, ...) (balut baris terus dikawal melalui susun atur Modifier horizontalScroll / fillMaxWidth) untuk menyelesaikan 6 ralat kompilasi.
-  * LivePreviewModal.kt: Gantikan dua panggilan Regex.replaceFirst ber-lambda (<head> & </head>) dengan Regex.find + String.replaceRange supaya serasi dengan Kotlin stdlib, mengekalkan huruf besar/kecil asal, dan selamat terhadap simbol '$' atau '\'.
+- FASA 1-4: Penghijrahan penuh ke Android Natif (Kotlin + Compose + Material 3, Java 21, Gradle 8.9, R8 aktif), 6 tema, 3 templat, storan atomik, FileExplorer, Open With, eksport ZIP, WebView Live Preview + REPL, Tetapan penuh, dan sistem Kemas Kini Manual Dalam Aplikasi (screen off + auto-install).
+- AUTO-WORKFLOW CI, FIX YAML, PEMULIHAN FAIL ASAS FASA 1 & FIX SETTINGS.GRADLE.KTS.
+- FIX COMPILE RELEASE KOTLIN: CodeEditorView.kt (buang softWrap) & LivePreviewModal.kt (ganti Regex.replaceFirst ber-lambda dengan Regex.find + replaceRange).
+- KEMASKINI BAHASA UI (PILIHAN 1 - UI SAJA):
+  * AppStrings.kt: Rapikan teks BM ke gaya BM Malaysia moden & santai (buang lekukan/petik/keluaran/tersedia/contoh lalai/Buat Asal/Jarak/Ruang, selaraskan Baris & Lajur), tambah semua string lokalisasi Snackbar/ralat/notifikasi/contentDescription, dan buang sisa phase1ReadyTitle/phase1ReadyDesc.
+  * StarterTemplates.kt: Tukar "NoteMy Android Natif" kepada "NoteMy Android Native".
+  * SettingsModal.kt: Baiki label butang ReadyToInstall kepada "Pasang Sekarang" / "Install Now" dan lokalisasikan mesej siap muat turun.
+  * EditorSearchBar.kt, FileExplorerDrawer.kt, TemplatesModal.kt: Lokalisasikan semua teks & contentDescription yang sebelum ini hardcoded.
+  * LivePreviewModal.kt: Kekalkan pembaikan Regex.find + replaceRange sambil melokalisasikan mesej tiada HTML, awalan "[Baris ...]" dalam konsol ralat JS (escapeHTML & JSONObject.quote), serta contentDescription butang viewport/REPL.
+  * EditorViewModel.kt & ApkDownloadService.kt: Gantikan semua mesej Snackbar/ralat/notifikasi hardcoded BM (termasuk buang "ketik" -> "tekan" dan "lencongan" -> "redirect") supaya ikut bahasa pilihan BM/EN pengguna secara dinamik.
+  * build-apk.yml tidak diubah mengikut arahan pengguna (baiki dalam UI saja).
 
 [SEDANG DILAKSANAKAN]
-- Ekstrak ZIP pembaikan compileReleaseKotlin ke ~/NoteMy dan push ke GitHub melalui Termux untuk menyambung binaan Release APK automatik.
+- Unzip & push NoteMy_Fix_UI_Bahasa.zip ke GitHub melalui Termux (pastikan NoteMy_Fix_CompileReleaseKotlin.zip juga sudah diterapkan jika belum pernah di-push).
 
 [DALAM PERANCANGAN]
-- Semakan hasil binaan penuh R8, zipalign, tandatangan APK, dan penerbitan GitHub Release, diikuti ujian lapangan APK Release pada telefon Android 13 (editor, Open With fail .ts/.txt/.json, Live Preview + REPL, eksport ZIP ke Download/NoteMy, penukaran tema & bahasa, serta ujian kemas kini manual dalam aplikasi semasa skrin padam).
+- Semakan hasil build penuh compileReleaseKotlin, R8, zipalign, signing APK, dan GitHub Release; diikuti ujian lapangan APK Release pada telefon Android 13 (termasuk tukar bahasa BM <-> EN, Open With, Live Preview + REPL, eksport ZIP, dan kemas kini manual dalam aplikasi semasa skrin padam).
 
 ------------------------------------------------------------
-4. REKOD PERUBAHAN STRUKTUR FAIL (FIX COMPILE RELEASE KOTLIN)
+4. REKOD PERUBAHAN STRUKTUR FAIL (FIX UI BAHASA)
 ------------------------------------------------------------
 [DITAMBAH]
 - Tiada
 
 [DIUBAH]
-- app/src/main/java/com/muzrc/notemy/ui/components/CodeEditorView.kt
+- app/src/main/java/com/muzrc/notemy/i18n/AppStrings.kt
+- app/src/main/java/com/muzrc/notemy/data/StarterTemplates.kt
+- app/src/main/java/com/muzrc/notemy/ui/components/EditorSearchBar.kt
+- app/src/main/java/com/muzrc/notemy/ui/components/FileExplorerDrawer.kt
+- app/src/main/java/com/muzrc/notemy/ui/components/TemplatesModal.kt
+- app/src/main/java/com/muzrc/notemy/ui/components/SettingsModal.kt
 - app/src/main/java/com/muzrc/notemy/ui/components/LivePreviewModal.kt
+- app/src/main/java/com/muzrc/notemy/viewmodel/EditorViewModel.kt
+- app/src/main/java/com/muzrc/notemy/updater/ApkDownloadService.kt
 - handoff.txt
 
 [DIPADAM]
