@@ -8,7 +8,7 @@ Platform      : Android Natif (Kotlin + Jetpack Compose + Material 3)
 JDK / Gradle  : Java 21 / Gradle 8.9 / AGP 8.7.2 / Kotlin 2.0.21
 SDK           : compileSdk 35 | targetSdk 35 | minSdk 26
 Bahasa UI     : Dwi-Bahasa (Bahasa Melayu Malaysia Moden & English)
-Dikemas kini  : 2026-12-24 (Kemaskini Bahasa UI & Lokalisasi Penuh)
+Dikemas kini  : 2026-12-24 (Tambah Butang Save Pantas di Header)
 
 ------------------------------------------------------------
 0. PERATURAN TERAS SESI (DILARANG DIPADAM)
@@ -139,8 +139,14 @@ NoteMy/
   * EditorViewModel.kt & ApkDownloadService.kt: Gantikan semua mesej Snackbar/ralat/notifikasi hardcoded BM (termasuk buang "ketik" -> "tekan" dan "lencongan" -> "redirect") supaya ikut bahasa pilihan BM/EN pengguna secara dinamik.
   * build-apk.yml tidak diubah mengikut arahan pengguna (baiki dalam UI saja).
 
+- BUTANG SAVE PANTAS (HEADER):
+  * HeaderBar.kt: Tambah ikon Save di bar atas (warna kuning bila ada perubahan belum disimpan, hijau bila sudah disimpan).
+  * EditorViewModel.kt: Tambah fungsi saveActiveFile() — jika fail Open With ia tulis balik terus ke fail asal; jika fail ruang kerja ia tandakan disimpan & simpan segera ke storan dalaman.
+  * AppStrings.kt: Tambah label lokalisasi save & noticeFileSavedLocal (BM/EN).
+  * MainActivity.kt: Sambung onSaveActiveFile ke HeaderBar.
+
 [SEDANG DILAKSANAKAN]
-- Unzip & push NoteMy_Fix_UI_Bahasa.zip ke GitHub melalui Termux (pastikan NoteMy_Fix_CompileReleaseKotlin.zip juga sudah diterapkan jika belum pernah di-push).
+- Unzip & push NoteMy_Add_HeaderSaveButton.zip ke GitHub melalui Termux.
 
 [DALAM PERANCANGAN]
 - Semakan hasil build penuh compileReleaseKotlin, R8, zipalign, signing APK, dan GitHub Release; diikuti ujian lapangan APK Release pada telefon Android 13 (termasuk tukar bahasa BM <-> EN, Open With, Live Preview + REPL, eksport ZIP, dan kemas kini manual dalam aplikasi semasa skrin padam).

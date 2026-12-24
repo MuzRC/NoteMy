@@ -18,6 +18,7 @@ import androidx.compose.material.icons.rounded.Dashboard
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Save
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.HorizontalDivider
@@ -44,6 +45,7 @@ fun HeaderBar(
     activeFileName: String?,
     isUnsaved: Boolean,
     onToggleSidebar: () -> Unit,
+    onSaveActiveFile: () -> Unit,
     onToggleSearch: () -> Unit,
     onOpenTemplates: () -> Unit,
     onExportZip: () -> Unit,
@@ -116,6 +118,23 @@ fun HeaderBar(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(2.dp)
             ) {
+                IconButton(
+                    onClick = onSaveActiveFile,
+                    enabled = activeFileName != null,
+                    modifier = Modifier.size(36.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Save,
+                        contentDescription = strings.save,
+                        tint = when {
+                            activeFileName == null -> theme.tabText.copy(alpha = 0.35f)
+                            isUnsaved -> Color(0xFFFBBF24)
+                            else -> Color(0xFF10B981)
+                        },
+                        modifier = Modifier.size(19.dp)
+                    )
+                }
+
                 IconButton(
                     onClick = onToggleSearch,
                     modifier = Modifier.size(36.dp)

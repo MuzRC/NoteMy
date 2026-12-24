@@ -581,6 +581,29 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
+    fun saveActiveFile() {
+        val active = _uiState.value.activeFile ?: return
+        if (active.isFolder) return
+
+        // Jika fail dibuka dari luar (Open With), tulis balik terus ke fail asal
+        if (!active.sourceUri.isNullOrBlank()) {
+            saveBackToOriginal(active.id)
+            return
+        }
+
+        // Fail ruang kerja tempatan: tandakan disimpan & simpan segera ke storan dalaman
+        val strings = currentStrings()
+        _uiState.update { state ->
+            state.copy(
+                files = state.files.map { f ->
+                    if (f.id == active.id) f.copy(isUnsaved = false, lastModified = System.currentTimeMillis()) else f
+                },
+                statusNotice = strings.noticeFileSavedLocal.replace("{name}", active.name)
+            )
+        }
+        scheduleAutoSave(immediate = true)
+    }
+
     fun saveBackToOriginal(fileId: String) {
         val strings = currentStrings()
         val target = _uiState.value.files.firstOrNull { it.id == fileId && !it.isFolder } ?: return

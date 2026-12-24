@@ -259,6 +259,7 @@ private fun NoteMyWorkspaceScreen(
                     activeFileName = activeFile?.name,
                     isUnsaved = activeFile?.isUnsaved == true,
                     onToggleSidebar = { viewModel.toggleSidebar() },
+                    onSaveActiveFile = { viewModel.saveActiveFile() },
                     onToggleSearch = { viewModel.toggleSearch() },
                     onOpenTemplates = { viewModel.openTemplates() },
                     onExportZip = { viewModel.exportProjectZip() },
