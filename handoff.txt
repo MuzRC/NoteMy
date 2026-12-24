@@ -8,7 +8,7 @@ Platform      : Android Natif (Kotlin + Jetpack Compose + Material 3)
 JDK / Gradle  : Java 21 / Gradle 8.9 / AGP 8.7.2 / Kotlin 2.0.21
 SDK           : compileSdk 35 | targetSdk 35 | minSdk 26
 Bahasa UI     : Dwi-Bahasa (Bahasa Melayu Malaysia Moden & English)
-Dikemas kini  : 2026-12-24 (Kemaskan HeaderBar dengan Menu 3 Titik - Opsyen 1)
+Dikemas kini  : 2026-12-24 (Naik Taraf Sokongan Penuh HTML5 & Three.js ES Modules)
 
 ------------------------------------------------------------
 0. PERATURAN TERAS SESI (DILARANG DIPADAM)
@@ -27,7 +27,7 @@ Dikemas kini  : 2026-12-24 (Kemaskan HeaderBar dengan Menu 3 Titik - Opsyen 1)
 1. SPESIFIKASI & KESELAMATAN APLIKASI
 ------------------------------------------------------------
 - Penghijrahan Penuh: 100% Android Natif (Kotlin + Jetpack Compose + Material 3, R8 aktif).
-- Aliran Kerja CI (GitHub Actions - tidak diubah dalam kemaskini UI ini):
+- Aliran Kerja CI (GitHub Actions - tidak diubah dalam kemaskini ini):
   * Berjalan automatik setiap kali push ke branch main (+ sokongan workflow_dispatch).
   * Konfigurasi concurrency (cancel-in-progress: true) & make_latest: true.
   * Tandatangan keystore selamat melalui env: (--ks-pass env: / --key-pass env:) dengan pembersihan trap EXIT dan janaan release notes Gemini API melalui header x-goog-api-key.
@@ -35,6 +35,10 @@ Dikemas kini  : 2026-12-24 (Kemaskan HeaderBar dengan Menu 3 Titik - Opsyen 1)
   * Pilihan 1: BM Malaysia moden & santai, kekalkan istilah dev biasa (default, read-only, Undo/Redo, Space, Indent, Tab, installer, redirect, Open With).
   * Semua mesej Snackbar, ralat, dialog, label template, placeholder folder, paparan WebView tanpa HTML, menu pilihan lain, serta notifikasi muat turun kemas kini dipusatkan dalam AppStrings.kt (menggunakan placeholder selamat {version}/{count}/{name}/{path}).
   * Bug label butang ReadyToInstall dalam SettingsModal.kt dibaiki kepada "Pasang Sekarang" / "Install Now".
+- Pratonton Langsung HTML5 & Three.js (WebGL + ES Modules):
+  * Pelayan maya dalam-memori melalui WebViewClient.shouldInterceptRequest pada https://notemy.local/ melayani fail projek (JS/MJS, CSS, JSON, SVG, GLSL/VERT/FRAG, OBJ/MTL, GLTF) secara terus tanpa menyentuh storan sistem fail peranti.
+  * Menyokong penuh <script type="module" src="app.js">, import relatif antara fail ruang kerja, <script type="importmap"> dari CDN HTTPS (unpkg, jsdelivr, esm.sh), serta fetch() aset teks ruang kerja dengan header Access-Control-Allow-Origin: * dan Cache-Control: no-store.
+  * Menangkap ralat modul ES & amaran WebGL natif melalui WebChromeClient.onConsoleMessage dengan penapisan duplikasi 250ms.
 - Perlindungan Data Sulit & Sensitif (Disahkan Fasa 1-4):
   * android:allowBackup="false", backup_rules.xml & data_extraction_rules.xml menyekat sandaran awan & pemindahan peranti.
   * android:usesCleartextTraffic="false" & network_security_config.xml mewajibkan HTTPS sahaja.
@@ -44,7 +48,7 @@ Dikemas kini  : 2026-12-24 (Kemaskan HeaderBar dengan Menu 3 Titik - Opsyen 1)
   * ApkInstaller mengesahkan laluan kanonik dalam cache/updates/ serta kepala magic ZIP/APK (0x50 0x4B) sebelum melancarkan pemasang sistem.
   * WorkspaceRepository & MainActivity menapis URI luaran (content:// & file:// sahaja, semakan canonicalPath & had 10 MB).
   * ProjectExportManager mensanitasi nama entri ZIP (anti-Zip-Slip).
-  * LivePreviewModal WebView dikunci ketat (allowFileAccess=false, allowContentAccess=false, databaseEnabled=false, WebContentsDebuggingEnabled=false, MIXED_CONTENT_NEVER_ALLOW).
+  * LivePreviewModal WebView dikunci ketat (allowFileAccess=false, allowContentAccess=false, databaseEnabled=false, WebContentsDebuggingEnabled=false, MIXED_CONTENT_NEVER_ALLOW; shouldInterceptRequest dihadkan ketat kepada hos maya https://notemy.local/ daripada senarai fail ruang kerja dalam memori sahaja dengan sekatan segmen '..').
   * Tiada pembalakan kandungan kod atau suntikan API key dalam APK. GEMINI_API_KEY hanya dalam CI GitHub Actions.
 - Kemas Kini Manual Dalam Aplikasi (DISAHKAN FASA 4 + LOKALISASI UI):
   * Butang "Semak Kemas Kini" dalam SettingsModal menyemak keluaran GitHub MuzRC/NoteMy.
@@ -131,30 +135,30 @@ NoteMy/
 - AUTO-WORKFLOW CI, FIX YAML, PEMULIHAN FAIL ASAS FASA 1 & FIX SETTINGS.GRADLE.KTS.
 - FIX COMPILE RELEASE KOTLIN: CodeEditorView.kt (buang softWrap) & LivePreviewModal.kt (ganti Regex.replaceFirst ber-lambda dengan Regex.find + replaceRange).
 - KEMASKINI BAHASA UI (PILIHAN 1 - UI SAJA):
-  * AppStrings.kt, StarterTemplates.kt, SettingsModal.kt, EditorSearchBar.kt, FileExplorerDrawer.kt, TemplatesModal.kt, LivePreviewModal.kt, EditorViewModel.kt, dan ApkDownloadService.kt dilokalisasikan sepenuhnya (BM Malaysia Moden & English).
+  * Lokalisasi penuh BM Malaysia Moden & English pada semua komponen UI, ViewModel, dan servis kemas kini.
 - BUTANG SAVE PANTAS (HEADER):
-  * Tambah ikon Save di bar atas (kuning bila belum simpan, hijau bila sudah simpan) serta fungsi saveActiveFile() dan lokalisasi BM/EN.
+  * Tambah ikon Save di bar atas (kuning belum simpan, hijau sudah simpan) serta fungsi saveActiveFile().
 - KEMASKINI SUSUNAN HEADERBAR (OPSYEN 1 - MENU 3 TITIK):
-  * HeaderBar.kt: Buang sub-tajuk nama fail di bar atas supaya tajuk "NoteMy" keluar penuh tanpa terpotong (nama fail sudah dipapar jelas di TabBar); kekalkan butang kerap guna di bar atas (Penjelajah Fail, Simpan, Cari, Jalankan) dan pindahkan Templat, Eksport ZIP, serta Tetapan ke dalam DropdownMenu ikon 3 titik (MoreVert). Tandatangan parameter HeaderBar dikekalkan sama jadi MainActivity.kt tidak terjejas.
-  * AppStrings.kt: Tambah lokalisasi moreOptions ("Pilihan Lain" / "More Options") untuk contentDescription butang menu 3 titik.
+  * HeaderBar.kt & AppStrings.kt: Buang sub-tajuk nama fail di bar atas supaya tajuk NoteMy keluar penuh; pindahkan Templat, Eksport ZIP, dan Tetapan ke dalam menu 3 titik (MoreVert).
+- NAIK TARAF SOKONGAN HTML5 & THREE.JS (FASA 1 - ENJIN PREVIEW):
+  * LivePreviewModal.kt: Tambah pelayan maya dalam-memori via WebViewClient.shouldInterceptRequest untuk https://notemy.local/ supaya <script type="module" src="app.js">, import relatif antara fail ruang kerja, <script type="importmap"> Three.js dari CDN HTTPS, serta fetch() fail JSON/SVG/GLSL/OBJ/GLTF dalam projek berjalan tanpa ralat MIME/CORS dan tanpa memecahkan kod module dengan balutan try/catch.
+  * LivePreviewModal.kt: Aktifkan useWideViewPort, loadWithOverviewMode, dan mediaPlaybackRequiresUserGesture=false untuk keserasian HTML5; tambah tangkapan ralat modul ES & WebGL melalui WebChromeClient.onConsoleMessage (aliaskan WebConsoleMessage bagi elak konflik nama) dengan penapisan duplikasi 250ms; kemaskan regex <head\b[^>]*> agar menyokong atribut pada tag head.
 
 [SEDANG DILAKSANAKAN]
-- Unzip & push NoteMy_HeaderBar_OverflowMenu.zip ke GitHub melalui Termux.
+- Unzip & push NoteMy_HTML5_ThreeJS_Support.zip ke GitHub melalui Termux.
 
 [DALAM PERANCANGAN]
-- Semakan hasil build penuh compileReleaseKotlin, R8, zipalign, signing APK, dan GitHub Release.
-- Ujian paparan HeaderBar baharu (BM & EN) serta ujian lapangan penuh APK Release pada telefon Android 13 (Open With, Live Preview + REPL, eksport ZIP, dan kemas kini manual dalam aplikasi semasa skrin padam).
-- Penambahbaikan pilihan masa depan: gabungkan ikon aksi setiap baris dalam FileExplorerDrawer ke menu 3 titik jika mula sempit untuk fail bernama panjang.
+- (Fasa 2 - Pilihan) Tambah templat permulaan Three.js 3D dalam StarterTemplates.kt (memerlukan salinan fail StarterTemplates.kt daripada pengguna terlebih dahulu).
+- Semakan hasil build penuh compileReleaseKotlin, R8, zipalign, signing APK, dan GitHub Release; diikuti ujian lapangan APK Release pada telefon Android 13 (HeaderBar menu 3 titik, projek HTML5 & Three.js ES Module, Open With, eksport ZIP, dan kemas kini manual dalam aplikasi semasa skrin padam).
 
 ------------------------------------------------------------
-4. REKOD PERUBAHAN STRUKTUR FAIL (HEADERBAR MENU 3 TITIK)
+4. REKOD PERUBAHAN STRUKTUR FAIL (HTML5 & THREE.JS PREVIEW)
 ------------------------------------------------------------
 [DITAMBAH]
 - Tiada
 
 [DIUBAH]
-- app/src/main/java/com/muzrc/notemy/i18n/AppStrings.kt
-- app/src/main/java/com/muzrc/notemy/ui/components/HeaderBar.kt
+- app/src/main/java/com/muzrc/notemy/ui/components/LivePreviewModal.kt
 - handoff.txt
 
 [DIPADAM]

@@ -3,9 +3,11 @@ package com.muzrc.notemy.ui.components
 import android.annotation.SuppressLint
 import android.os.Handler
 import android.os.Looper
+import android.webkit.ConsoleMessage as WebConsoleMessage
 import android.webkit.JavascriptInterface
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -78,12 +80,23 @@ import com.muzrc.notemy.model.ConsoleMessage
 import com.muzrc.notemy.model.FileItem
 import com.muzrc.notemy.ui.theme.LocalNoteMyTheme
 import org.json.JSONObject
+import java.io.ByteArrayInputStream
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.util.concurrent.atomic.AtomicReference
+
+private const val VIRTUAL_PREVIEW_HOST = "notemy.local"
+private const val VIRTUAL_PREVIEW_ORIGIN = "https://notemy.local/"
 
 private enum class PreviewTab { PREVIEW, CONSOLE }
 private enum class ViewportMode { RESPONSIVE, TABLET, MOBILE }
+
+private data class VirtualWorkspaceIndex(
+    val byRelativePath: Map<String, FileItem>,
+    val byLowerRelativePath: Map<String, FileItem>,
+    val uniqueByLowerName: Map<String, FileItem>
+)
 
 private class PreviewConsoleBridge(
     private val onReceive: (ConsoleLevel, String) -> Unit
@@ -125,21 +138,40 @@ fun LivePreviewModal(
     var webViewRef by remember { mutableStateOf<WebView?>(null) }
     val consoleListState = rememberLazyListState()
 
+    val mainHandler = remember { Handler(Looper.getMainLooper()) }
     val timeFormat = remember { SimpleDateFormat("HH:mm:ss", Locale.US) }
+    val lastConsoleRecord = remember { AtomicReference<Triple<ConsoleLevel, String, Long>?>(null) }
+
+    val virtualIndex = remember(files) { buildVirtualWorkspaceIndex(files) }
+    val virtualIndexRef = remember { AtomicReference(virtualIndex) }
+    virtualIndexRef.set(virtualIndex)
+
+    val linePrefixRef = remember { AtomicReference(strings.consoleLinePrefix) }
+    linePrefixRef.set(strings.consoleLinePrefix)
 
     val appendConsole: (ConsoleLevel, String) -> Unit = remember {
         { lvl, txt ->
-            if (consoleMessages.size >= 300) {
-                consoleMessages.removeAt(0)
-            }
-            consoleMessages.add(
-                ConsoleMessage(
-                    id = "${System.nanoTime()}",
-                    level = lvl,
-                    text = txt,
-                    timestamp = timeFormat.format(Date())
+            val now = System.currentTimeMillis()
+            val prev = lastConsoleRecord.get()
+            val isDuplicate = prev != null &&
+                prev.first == lvl &&
+                (now - prev.third) < 250L &&
+                (prev.second == txt || prev.second.startsWith(txt) || txt.startsWith(prev.second))
+
+            if (!isDuplicate) {
+                lastConsoleRecord.set(Triple(lvl, txt, now))
+                if (consoleMessages.size >= 300) {
+                    consoleMessages.removeAt(0)
+                }
+                consoleMessages.add(
+                    ConsoleMessage(
+                        id = "${System.nanoTime()}",
+                        level = lvl,
+                        text = txt,
+                        timestamp = timeFormat.format(Date())
+                    )
                 )
-            )
+            }
         }
     }
 
@@ -335,6 +367,9 @@ fun LivePreviewModal(
                                         settings.setGeolocationEnabled(false)
                                         settings.javaScriptCanOpenWindowsAutomatically = false
                                         settings.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
+                                        settings.useWideViewPort = true
+                                        settings.loadWithOverviewMode = true
+                                        settings.mediaPlaybackRequiresUserGesture = false
 
                                         webViewClient = object : WebViewClient() {
                                             override fun shouldOverrideUrlLoading(
@@ -344,8 +379,47 @@ fun LivePreviewModal(
                                                 val scheme = request?.url?.scheme?.lowercase(Locale.US)
                                                 return scheme != "https" && scheme != "about"
                                             }
+
+                                            override fun shouldInterceptRequest(
+                                                view: WebView?,
+                                                request: WebResourceRequest?
+                                            ): WebResourceResponse? {
+                                                val url = request?.url ?: return null
+                                                val scheme = url.scheme?.lowercase(Locale.US)
+                                                val host = url.host?.lowercase(Locale.US)
+                                                if (scheme != "https" || host != VIRTUAL_PREVIEW_HOST) {
+                                                    return null
+                                                }
+                                                return serveVirtualWorkspaceFile(
+                                                    rawPath = url.path,
+                                                    index = virtualIndexRef.get()
+                                                )
+                                            }
                                         }
-                                        webChromeClient = WebChromeClient()
+
+                                        webChromeClient = object : WebChromeClient() {
+                                            override fun onConsoleMessage(consoleMessage: WebConsoleMessage?): Boolean {
+                                                if (consoleMessage == null) return false
+                                                val level = when (consoleMessage.messageLevel()) {
+                                                    WebConsoleMessage.MessageLevel.ERROR -> ConsoleLevel.ERROR
+                                                    WebConsoleMessage.MessageLevel.WARNING -> ConsoleLevel.WARN
+                                                    else -> null
+                                                }
+                                                if (level != null) {
+                                                    val rawMsg = (consoleMessage.message() ?: "").take(4000)
+                                                    val lineNum = consoleMessage.lineNumber()
+                                                    val formatted = if (lineNum > 0) {
+                                                        "$rawMsg [${linePrefixRef.get()} $lineNum]"
+                                                    } else {
+                                                        rawMsg
+                                                    }
+                                                    mainHandler.post {
+                                                        appendConsole(level, formatted)
+                                                    }
+                                                }
+                                                return true
+                                            }
+                                        }
 
                                         addJavascriptInterface(
                                             PreviewConsoleBridge(appendConsole),
@@ -353,7 +427,7 @@ fun LivePreviewModal(
                                         )
                                         tag = reloadNonce
                                         loadDataWithBaseURL(
-                                            "https://notemy.local/",
+                                            VIRTUAL_PREVIEW_ORIGIN,
                                             htmlDocument,
                                             "text/html",
                                             "UTF-8",
@@ -366,7 +440,7 @@ fun LivePreviewModal(
                                     if (view.tag != reloadNonce) {
                                         view.tag = reloadNonce
                                         view.loadDataWithBaseURL(
-                                            "https://notemy.local/",
+                                            VIRTUAL_PREVIEW_ORIGIN,
                                             htmlDocument,
                                             "text/html",
                                             "UTF-8",
@@ -718,6 +792,117 @@ private fun escapeHtml(raw: String): String {
         .replace("\"", "&quot;")
 }
 
+private fun buildVirtualWorkspaceIndex(files: List<FileItem>): VirtualWorkspaceIndex {
+    val byId = files.associateBy { it.id }
+    val byRelativePath = mutableMapOf<String, FileItem>()
+    val byLowerRelativePath = mutableMapOf<String, FileItem>()
+    val nameGroups = mutableMapOf<String, MutableList<FileItem>>()
+
+    fun resolveRelativePath(file: FileItem): String {
+        val segments = ArrayDeque<String>()
+        val visited = mutableSetOf<String>()
+        var current: FileItem? = file
+        while (current != null && visited.add(current.id)) {
+            val cleaned = current.name.trim().trim('/')
+            if (cleaned.isNotEmpty()) {
+                segments.addFirst(cleaned)
+            }
+            current = current.parentId?.let { byId[it] }
+        }
+        return segments.joinToString("/")
+    }
+
+    files.filter { !it.isFolder }.forEach { file ->
+        val relPath = resolveRelativePath(file)
+        if (relPath.isNotEmpty()) {
+            byRelativePath[relPath] = file
+            byLowerRelativePath[relPath.lowercase(Locale.US)] = file
+        }
+        val lowerName = file.name.trim().lowercase(Locale.US)
+        if (lowerName.isNotEmpty()) {
+            nameGroups.getOrPut(lowerName) { mutableListOf() }.add(file)
+        }
+    }
+
+    val uniqueByLowerName = nameGroups
+        .filterValues { it.size == 1 }
+        .mapValues { it.value.first() }
+
+    return VirtualWorkspaceIndex(
+        byRelativePath = byRelativePath,
+        byLowerRelativePath = byLowerRelativePath,
+        uniqueByLowerName = uniqueByLowerName
+    )
+}
+
+private fun serveVirtualWorkspaceFile(
+    rawPath: String?,
+    index: VirtualWorkspaceIndex
+): WebResourceResponse? {
+    val path = rawPath?.trim() ?: return null
+    if (path.isEmpty() || path == "/") return null
+
+    val segments = path.split('/').filter { it.isNotEmpty() && it != "." }
+    if (segments.isEmpty() || segments.any { it == ".." }) {
+        return createNotFoundResponse()
+    }
+
+    val normalized = segments.joinToString("/")
+    val normalizedLower = normalized.lowercase(Locale.US)
+    val file = index.byRelativePath[normalized]
+        ?: index.byLowerRelativePath[normalizedLower]
+        ?: if (segments.size == 1) index.uniqueByLowerName[normalizedLower] else null
+        ?: return createNotFoundResponse()
+
+    val mimeType = guessPreviewMimeType(file)
+    val bytes = file.content.toByteArray(Charsets.UTF_8)
+    val headers = mapOf(
+        "Access-Control-Allow-Origin" to "*",
+        "Cache-Control" to "no-store"
+    )
+    return WebResourceResponse(
+        mimeType,
+        "UTF-8",
+        200,
+        "OK",
+        headers,
+        ByteArrayInputStream(bytes)
+    )
+}
+
+private fun createNotFoundResponse(): WebResourceResponse {
+    return WebResourceResponse(
+        "text/plain",
+        "UTF-8",
+        404,
+        "Not Found",
+        mapOf("Cache-Control" to "no-store"),
+        ByteArrayInputStream(ByteArray(0))
+    )
+}
+
+private fun guessPreviewMimeType(file: FileItem): String {
+    val ext = file.name.substringAfterLast('.', "").lowercase(Locale.US)
+    return when (ext) {
+        "js", "mjs", "cjs" -> "application/javascript"
+        "css" -> "text/css"
+        "html", "htm" -> "text/html"
+        "json", "map" -> "application/json"
+        "svg" -> "image/svg+xml"
+        "xml" -> "application/xml"
+        "gltf" -> "model/gltf+json"
+        "glsl", "vert", "frag", "wgsl", "obj", "mtl", "txt", "md", "csv" -> "text/plain"
+        else -> when (file.language.lowercase(Locale.US)) {
+            "javascript", "jsx", "typescript", "tsx" -> "application/javascript"
+            "css", "scss" -> "text/css"
+            "html" -> "text/html"
+            "json" -> "application/json"
+            "xml" -> "application/xml"
+            else -> "text/plain"
+        }
+    }
+}
+
 private fun buildBundledPreviewHtml(
     files: List<FileItem>,
     strings: AppStrings
@@ -756,10 +941,10 @@ private fun buildBundledPreviewHtml(
           } catch(e) {}
         }
         var oLog = console.log, oInfo = console.info, oWarn = console.warn, oErr = console.error;
-        console.log = function() { oLog.apply(console, arguments); emit('log', arguments); };
-        console.info = function() { oInfo.apply(console, arguments); emit('info', arguments); };
-        console.warn = function() { oWarn.apply(console, arguments); emit('warn', arguments); };
-        console.error = function() { oErr.apply(console, arguments); emit('error', arguments); };
+        console.log = function() { emit('log', arguments); };
+        console.info = function() { emit('info', arguments); };
+        console.warn = function() { emit('warn', arguments); };
+        console.error = function() { emit('error', arguments); };
         window.onerror = function(msg, url, line) {
           emit('error', [msg + (line ? linePrefix + line + ']' : '')]);
         };
@@ -771,44 +956,33 @@ private fun buildBundledPreviewHtml(
     </script>
     """.trimIndent()
 
-    val headMatch = Regex("<head>", RegexOption.IGNORE_CASE).find(doc)
+    val headMatch = Regex("<head\\b[^>]*>", RegexOption.IGNORE_CASE).find(doc)
     doc = if (headMatch != null) {
         doc.replaceRange(headMatch.range, "${headMatch.value}$bridgeScript")
     } else {
         bridgeScript + doc
     }
 
+    // Fail CSS yang dirujuk melalui <link href="..."> dan semua <script> (termasuk type="module" Three.js)
+    // dilayan secara terus melalui pelayan maya dalam-memori https://notemy.local/ (shouldInterceptRequest).
+    // Hanya fail CSS yang tidak dirujuk oleh sebarang tag <link> disuntik automatik sebagai sandaran.
     files.filter { !it.isFolder && it.language.equals("css", ignoreCase = true) }
         .forEach { cssFile ->
             val escapedName = Regex.escape(cssFile.name)
             val linkRegex = Regex(
-                """<link[^>]+href=["'](\./)?$escapedName["'][^>]*>""",
+                """<link[^>]+href=["'](\.?/|[^"']*/)?$escapedName["'][^>]*>""",
                 RegexOption.IGNORE_CASE
             )
-            val styleTag = "<style>/* ${cssFile.name} */\n${cssFile.content}\n</style>"
-            val closeHeadMatch = Regex("</head>", RegexOption.IGNORE_CASE).find(doc)
-            doc = if (linkRegex.containsMatchIn(doc)) {
-                linkRegex.replace(doc) { styleTag }
-            } else if (closeHeadMatch != null) {
-                doc.replaceRange(closeHeadMatch.range, "$styleTag${closeHeadMatch.value}")
-            } else {
-                "$styleTag\n$doc"
+            if (!linkRegex.containsMatchIn(doc)) {
+                val styleTag = "<style>/* ${cssFile.name} */\n${cssFile.content}\n</style>"
+                val closeHeadMatch = Regex("</head>", RegexOption.IGNORE_CASE).find(doc)
+                doc = if (closeHeadMatch != null) {
+                    doc.replaceRange(closeHeadMatch.range, "$styleTag${closeHeadMatch.value}")
+                } else {
+                    "$styleTag\n$doc"
+                }
             }
         }
-
-    files.filter {
-        !it.isFolder && (it.language.equals("javascript", ignoreCase = true) || it.name.endsWith(".js", ignoreCase = true))
-    }.forEach { jsFile ->
-        val escapedName = Regex.escape(jsFile.name)
-        val scriptRegex = Regex(
-            """<script[^>]+src=["'](\./)?$escapedName["'][^>]*>\s*</script>""",
-            RegexOption.IGNORE_CASE
-        )
-        val inlineScript = "<script>/* ${jsFile.name} */\ntry {\n${jsFile.content}\n} catch(err) { console.error(err && err.message ? err.message : String(err)); }\n</script>"
-        if (scriptRegex.containsMatchIn(doc)) {
-            doc = scriptRegex.replace(doc) { inlineScript }
-        }
-    }
 
     return doc
 }
